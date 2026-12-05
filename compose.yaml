@@ -1,0 +1,36 @@
+# Podman / Docker Compose / Coolify-compatible stack
+#   docker compose up --build
+#   podman compose up --build
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '${PORT:-3000}:3000'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      PROTOCOL_HEADER: x-forwarded-proto
+      HOST_HEADER: x-forwarded-host
+      ADDRESS_HEADER: x-forwarded-for
+      XFF_DEPTH: '1'
+      # Set ORIGIN or PUBLIC_SITE_URL to your public HTTPS origin behind the proxy.
+      ORIGIN: ${ORIGIN:-https://animalgarage.net}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://animalgarage.net}
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

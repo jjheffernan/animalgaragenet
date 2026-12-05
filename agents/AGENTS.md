@@ -8,7 +8,7 @@ Automotive brand merchandising/marketing site. Merch-forward digital touchpoint 
 
 ## Stack
 
-- **SvelteKit 2** + **Svelte 5** (runes mode)
+- **SvelteKit 3** + **Svelte 5** (runes mode)
 - **TypeScript** (strict)
 - **Tailwind CSS v4** via `@tailwindcss/vite`
 - **Saleor** — GraphQL headless commerce (external backend)
@@ -21,7 +21,7 @@ Automotive brand merchandising/marketing site. Merch-forward digital touchpoint 
 - Minimal comments; self-explanatory code
 - Mock data in `src/lib/data/` with env-gated Saleor/Ghost/Supabase swap points
 - Server-only code in `src/lib/server/`
-- Svelte 5 runes: `$state`, `$derived`, `$props`, `$effect`
+- Svelte 5 runes only — follow **svelte-core-bestpractices** (see Skills)
 - Components in `src/lib/components/`
 - Types in `src/lib/types/`
 - Path alias: `#lib` → `src/lib`
@@ -99,7 +99,16 @@ Symlinks: `.cursor/skills/ponytail` → `../../agents/ponytail`, `.cursor/skills
 
 ### Upstream skills (also symlinked)
 
-**Svelte plugin** (`svelte-code-writer`, `svelte-core-bestpractices`) and **Supabase plugin** (`supabase`, `supabase-postgres-best-practices`) — see `.cursor/settings.json` (`plugins.*.enabled: true`). Svelte MCP: `list-sections`, `get-documentation`, `svelte-autofixer`. Supabase MCP: schema, migrations, SQL, logs.
+**Svelte plugin** (`svelte-code-writer`, `svelte-core-bestpractices`, `svelte-file-editor`) and **Supabase plugin** (`supabase`, `supabase-postgres-best-practices`) — see `.cursor/settings.json` (`plugins.*.enabled: true`).
+
+**Required Svelte workflow** (any `.svelte` / `.svelte.ts` / `.svelte.js` change):
+
+1. Read `agents/svelte-core-bestpractices/SKILL.md` and `agents/svelte-code-writer/SKILL.md` (or `.cursor/skills/` twins).
+2. Prefer the **`svelte-file-editor`** subagent (`agents/svelte-file-editor.md`).
+3. Svelte MCP: `list-sections` → `get-documentation` for relevant topics; run **`svelte-autofixer`** until clean.
+4. Cursor rule: `.cursor/rules/svelte-best-practices.mdc` (also `svelte-mcp-tools.mdc` from the plugin).
+
+Supabase MCP: schema, migrations, SQL, logs.
 
 Canvas, babysit, review-bugbot, review-security, sdk, and other Cursor default skills live under `agents/` with matching `.cursor/skills/` symlinks (see **Fresh clone** above).
 

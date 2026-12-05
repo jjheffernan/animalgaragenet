@@ -5,6 +5,8 @@
 
 Canonical checklist for a new deployer: Netlify storefront, Supabase schema, Saleor commerce, Ghost content, OAuth, media CDN, and post-deploy verification.
 
+**Also deploy to:** Docker / Podman / Coolify / Proxmox LXC / Cloudflare — see **[multi-deploy.md](./multi-deploy.md)** (`ADAPTER`, Dockerfile, wrangler, SSL cutover for `animalgarage.net`).
+
 **Related:** [overview.md](./overview.md) (architecture) · [migration-squash-notes.md](./migration-squash-notes.md) · [supabase-schema.md](./supabase-schema.md) · [STATUS.md](../STATUS.md) (open ops rows)
 
 ---

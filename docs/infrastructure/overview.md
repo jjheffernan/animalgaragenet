@@ -153,7 +153,8 @@ cp .env.example .env
 
 ## Deployment considerations
 
-- SvelteKit `adapter-auto` detects host; switch to `adapter-node` or platform-specific adapter for production
+- SvelteKit `ADAPTER=auto|node|netlify|cloudflare` — see [multi-deploy.md](./multi-deploy.md)
+- DB cutover options (keep Supabase adapter current) — see [database-options.md](./database-options.md)
 - CloudFront + S3 can serve `static/` assets at build time; dynamic media from CDN URL
 - Supabase Row Level Security on all user-facing tables
 - Saleor API URL is public (GraphQL endpoint); auth tokens handled server-side for checkout

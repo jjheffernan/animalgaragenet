@@ -1,0 +1,15 @@
+/**
+ * Cloudflare Workers deploy (ADAPTER=cloudflare).
+ * Build: npm run build:cloudflare
+ * Deploy: npx wrangler deploy
+ * Adapter sets Worker entry + assets automatically — do not set `main`.
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "animalgarage",
+	"compatibility_date": "2025-11-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": {
+		"enabled": true
+	}
+}

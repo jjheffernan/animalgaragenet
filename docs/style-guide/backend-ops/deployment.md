@@ -10,16 +10,16 @@ Production deploys via **GitHub → organization mirror → Netlify**. The perso
 
 ## Build adapter
 
-**File:** `svelte.config.js` (via `vite.config.ts`)
+**File:** `vite.config.ts` → `scripts/resolve-adapter.ts`
 
-The project uses `@sveltejs/adapter-auto`, which detects Netlify at deploy time. For explicit control:
+Set `ADAPTER` at build time (`auto` default | `node` | `netlify` | `cloudflare`). Full matrix (Docker, Coolify, Podman, Proxmox LXC, Cloudflare, Netlify SSL): [infrastructure/multi-deploy.md](../../infrastructure/multi-deploy.md).
 
-| Adapter                        | Platform                                      |
-| ------------------------------ | --------------------------------------------- |
-| `@sveltejs/adapter-netlify`    | Netlify (recommended if auto-detection fails) |
-| `@sveltejs/adapter-node`       | VPS, Docker, Railway                          |
-| `@sveltejs/adapter-vercel`     | Vercel                                        |
-| `@sveltejs/adapter-cloudflare` | Cloudflare Pages                              |
+```bash
+npm run build              # ADAPTER=auto (CI / Netlify auto-detect)
+npm run build:node         # containers / Coolify / LXC
+npm run build:netlify      # explicit Netlify Functions
+npm run build:cloudflare   # Cloudflare Workers
+```
 
 ## Build command
 
@@ -27,7 +27,7 @@ The project uses `@sveltejs/adapter-auto`, which detects Netlify at deploy time.
 npm run build
 ```
 
-Output in `.svelte-kit/` (gitignored). Netlify runs `npm run build` from the org mirror.
+Output depends on adapter (`.svelte-kit/`, `build/`). Netlify uses `netlify.toml` (`ADAPTER=netlify`).
 
 ---
 

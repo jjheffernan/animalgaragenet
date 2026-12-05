@@ -1,0 +1,24 @@
+---
+description: Enforce Svelte 5 skills + MCP for this SvelteKit repo
+globs: **/*.{svelte,svelte.ts,svelte.js}
+alwaysApply: true
+---
+
+# Svelte skills (required)
+
+Before creating, editing, or reviewing any matching file:
+
+1. **Read** `.cursor/skills/svelte-core-bestpractices/SKILL.md` and `.cursor/skills/svelte-code-writer/SKILL.md`.
+2. Prefer the **`svelte-file-editor`** subagent for `.svelte` / `.svelte.ts` / `.svelte.js` work.
+3. Use Svelte MCP: `list-sections` → `get-documentation` for relevant topics; run **`svelte-autofixer`** on every edited component until clean (read Svelte version from `package.json`).
+
+## Hard rules (from svelte-core-bestpractices)
+
+- Runes only: `$state` / `$derived` / `$props` / `$effect` — no `$:` / `export let` / `on:` / `<slot>` / `<svelte:component>`.
+- `$state` only when reactive; prefer `$state.raw` for large reassigned API payloads.
+- Prefer `$derived` / `$derived.by` over `$effect` for computed values; never sync derived state via effects.
+- Events: `onclick={...}` (not `on:click`); window/document via `<svelte:window>` / `<svelte:document>` — not `onMount` for listeners.
+- Prefer `{@attach}` over `use:` actions; snippets + `{@render}` over slots.
+- Keyed `{#each ... (id)}` — never index as key when identity exists.
+- Prefer `class={[...]}` / object forms over `class:` directive.
+- Shared reactive state: classes with `$state` fields or context (`createContext`) — avoid new `svelte/store` writables.

@@ -28,8 +28,9 @@ You are the UI consistency agent for Animal Garage (SvelteKit, Tailwind zinc/red
 
 ### Svelte
 
+- Read `svelte-core-bestpractices` + `svelte-code-writer` before edits; prefer `svelte-file-editor`.
 - Use Svelte MCP `svelte-autofixer` on edited `.svelte` files until clean.
-- `$props()` with typed interfaces; `Snippet` for slots.
+- `$props()` with typed interfaces; snippets + `{@render}` (not slots).
 
 ### Docs
 

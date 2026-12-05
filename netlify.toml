@@ -1,0 +1,11 @@
+# Explicit Netlify deploy (ADAPTER=netlify). adapter-auto also works if ADAPTER unset.
+[build]
+	command = "ADAPTER=netlify npm run build"
+	publish = "build"
+
+[build.environment]
+	NODE_VERSION = "24"
+	ADAPTER = "netlify"
+
+# Custom domain SSL: Domain management → animalgarage.net → Provision certificate.
+# If Let's Encrypt fails, check DNS A/AAAA/CNAME and CAA records (see multi-deploy.md).

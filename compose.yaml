@@ -1,6 +1,9 @@
 # Podman / Docker Compose / Coolify-compatible stack
 #   docker compose up --build
 #   podman compose up --build
+# DB stacks (separate files):
+#   npm run db:up:postgres | db:up:turso | db:up:neon-oss
+#   docker compose -f compose.yaml -f deploy/db/compose.postgres.yaml up --build
 services:
   web:
     build:

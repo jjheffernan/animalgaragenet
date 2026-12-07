@@ -1,5 +1,8 @@
 node_modules
 
+# Local clones / DB lab caches (Neon OSS upstream compose)
+.cache/
+
 # Output
 .output
 .vercel

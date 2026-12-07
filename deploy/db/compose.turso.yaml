@@ -1,0 +1,16 @@
+# Local Turso / libSQL (SQLite-shaped — separate migration path from Postgres)
+#   npm run db:up:turso
+#   DB_DRIVER=turso TURSO_DATABASE_URL=http://127.0.0.1:8080
+services:
+  libsql:
+    image: ghcr.io/tursodatabase/libsql-server:latest
+    ports:
+      - '${TURSO_PORT:-8080}:8080'
+    environment:
+      SQLD_NODE: primary
+    volumes:
+      - ag_libsql_data:/var/lib/sqld
+    restart: unless-stopped
+
+volumes:
+  ag_libsql_data:

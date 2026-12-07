@@ -7,11 +7,18 @@ const optional = (input: string | undefined) => {
 };
 
 export const variables = defineEnvVars({
-	// Supabase
+	// Supabase (Auth / legacy DB URL)
 	SUPABASE_DATABASE_URL: { schema: optional },
 	SUPABASE_ANON_KEY: { schema: optional },
 	SUPABASE_SERVICE_ROLE_KEY: { schema: optional },
 	PUBLIC_SUPABASE_URL: { public: true, schema: optional },
+
+	// Portable SQL — see docs/infrastructure/database-options.md
+	// DB_DRIVER: postgres | neon | supabase-pg | hyperdrive | turso | none
+	DB_DRIVER: { schema: optional },
+	DATABASE_URL: { schema: optional },
+	TURSO_DATABASE_URL: { schema: optional },
+	TURSO_AUTH_TOKEN: { schema: optional },
 
 	// Site / lockdown
 	SITE_LOCKED: { schema: optional },

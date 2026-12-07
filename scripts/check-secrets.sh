@@ -61,6 +61,9 @@ SERVER_ONLY_VARS=(
 	SUPABASE_SERVICE_ROLE_KEY
 	SUPABASE_ANON_KEY
 	SUPABASE_DATABASE_URL
+	DATABASE_URL
+	TURSO_DATABASE_URL
+	TURSO_AUTH_TOKEN
 	GHOST_CONTENT_API_KEY
 	AWS_SECRET_ACCESS_KEY
 	YOUTUBE_SYNC_SECRET
@@ -85,6 +88,8 @@ for var in "${SERVER_ONLY_VARS[@]}"; do
 		':!src/routes/admin/media/+page.svelte' \
 		':!src/lib/config/env.ts' \
 		':!src/env.ts' \
+		':!wrangler.jsonc' \
+		':!deploy/**' \
 		2>/dev/null; then
 		echo "ERROR: $var referenced outside server-only paths" >&2
 		fail=1

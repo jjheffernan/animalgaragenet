@@ -1,63 +1,97 @@
-# Database options (post-Supabase DB)
+# Database options
 
-We still ship a **Supabase adapter** (`src/lib/server/supabase/`, `@supabase/ssr` + `@supabase/supabase-js`) for Auth / Storage / current tables. Keep those packages current even while moving **Postgres** off Supabase-hosted.
+Portable SQL via `DATABASE_URL` + `DB_DRIVER`. Supabase Auth adapter stays in tree (`src/lib/server/supabase/`).
 
-**Today:** Supabase Postgres + Auth + (optional) Storage.  
-**Goal:** portable data layer; Auth/Storage can lag or stay on Supabase temporarily.
-
----
-
-## Fit for Animal Garage
-
-| Need                         | Notes                                              |
-| ---------------------------- | -------------------------------------------------- |
-| Auth sessions / OAuth        | Currently `@supabase/ssr` cookie PKCE               |
-| App tables                   | profiles, builds, testimonials, orders mirror, UGC |
-| RLS / service role           | Heavy today — any new DB needs an authZ story      |
-| Multi-deploy                 | Netlify + Node containers + Cloudflare             |
-| Media                        | S3/CloudFront preferred; Storage optional          |
+App client: `src/lib/server/db/` (`getPostgres()`, `getLibsql()`, `pingDatabase()`).  
+Health: `GET /api/health` · deep probe `GET /api/health?deep=1`.
 
 ---
 
-## Shortlist
+## Drivers
 
-| Option                         | Pros                                                                 | Cons / fit                                                              | Best when                                      |
-| ------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------- |
-| **Neon** (serverless Postgres) | Branching, scale-to-zero, standard Postgres, works with Drizzle/Kysely | Cold starts; egress; Auth still needed elsewhere                        | Managed Postgres without Supabase bundle       |
-| **Self-hosted Postgres** (Coolify / Proxmox LXC / Docker) | Full control, same schema as today via migrations                    | You own backups, HA, TLS, upgrades                                      | Homelab / Coolify already in play              |
-| **Cloudflare Hyperdrive → Postgres** | Low-latency from Workers to remote Postgres                          | Still need a Postgres host; Workers driver limits                       | Cloudflare is a primary deploy target          |
-| **Turso / libSQL**             | Edge replicas, simple SQLite-shaped API                              | Not Postgres; migration rewrite; weaker ecosystem for complex SQL       | Mostly read-heavy, simpler schema              |
-| **PlanetScale / Vitess MySQL** | Branching workflows                                                  | MySQL dialect ≠ current Postgres migrations                             | Only if willing to rewrite SQL                 |
-| **Stay on Supabase Postgres**  | Zero migration; keep Auth+DB together                                | Couples hosting to Supabase                                             | Delay cutover; keep adapter hot                |
+| `DB_DRIVER`   | Stack                         | Bring up                                                 |
+| ------------- | ----------------------------- | -------------------------------------------------------- |
+| `postgres`    | Self-hosted Postgres 16       | `npm run db:up:postgres`                                 |
+| `neon`        | Neon Cloud **or** OSS compute | Cloud URL **or** `npm run db:up:neon-oss`                |
+| `supabase-pg` | Supabase-hosted Postgres      | Existing `SUPABASE_DATABASE_URL`                         |
+| `hyperdrive`  | CF Hyperdrive → Postgres      | [deploy/db/hyperdrive.md](../../deploy/db/hyperdrive.md) |
+| `turso`       | Turso / libSQL                | `npm run db:up:turso`                                    |
+| `none`        | No SQL client                 | (default when unset)                                     |
 
-**Not primary picks right now:** Firebase, DynamoDB, Mongo — wrong shape vs existing SQL migrations under `supabase/migrations/`.
-
----
-
-## Recommended path
-
-1. **Keep Supabase Auth (+ JS adapter updated)** while extracting DB access behind a thin repository boundary (already mostly `createAdminClient()` + repos).
-2. **Target Postgres elsewhere** — prefer **Neon** *or* **self-hosted Postgres on Coolify/Proxmox** so existing SQL migrations stay usable (apply with `psql` / migrate tooling, not only Supabase CLI).
-3. Introduce **Drizzle or Kysely** against `DATABASE_URL` for typed queries; Supabase client becomes Auth-only (and optional Storage).
-4. If Auth also leaves Supabase later: **better-auth** or **Lucia**-style sessions on the same Postgres, or keep Supabase Auth with external DB (supported pattern via custom hooks — evaluate when ready).
+If `DB_DRIVER` is omitted, the URL host is inferred (`neon.tech` → `neon`, `supabase.co` → `supabase-pg`, `libsql:` → `turso`, else `postgres`).
 
 ---
 
-## Adapter maintenance
+## Runbooks
 
-| Package                 | Role                          | Policy                                      |
-| ----------------------- | ----------------------------- | ------------------------------------------- |
-| `@supabase/supabase-js` | Client / admin                | Track latest 2.x; bump with Dependabot      |
-| `@supabase/ssr`         | Cookie SSR for SvelteKit      | Track latest; verify Kit 3 cookie API       |
-| `src/lib/server/supabase/` | App adapter                 | Keep working until Auth cutover is explicit |
+### Self-hosted Postgres (Coolify / Podman / Proxmox)
 
-Do **not** delete the Supabase adapter until Auth + all repos have a replacement path and env docs are updated.
+```bash
+npm run db:up:postgres
+export DATABASE_URL=postgresql://animalgarage:animalgarage@127.0.0.1:5432/animalgarage
+export DB_DRIVER=postgres
+npm run db:migrate
+```
+
+Compose: `deploy/db/compose.postgres.yaml`. Point Coolify/LXC at the same image/volume pattern.
+
+### Neon Cloud
+
+```bash
+export DATABASE_URL='postgresql://…@ep-….neon.tech/neondb?sslmode=require'
+export DB_DRIVER=neon
+npm run db:migrate
+```
+
+### Neon OSS (lab)
+
+```bash
+npm run db:up:neon-oss   # clones upstream compose into .cache/neon-oss
+export DATABASE_URL='postgresql://cloud_admin:cloud_admin@127.0.0.1:55433/postgres'
+export DB_DRIVER=neon
+npm run db:migrate
+```
+
+Details: `deploy/db/neon-oss/README.md`. Upstream compose is **experimental**, not production HA.
+
+### Cloudflare Hyperdrive
+
+Create Hyperdrive against any Postgres origin, bind in `wrangler.jsonc`, set `DB_DRIVER=hyperdrive`. See `deploy/db/hyperdrive.md`.
+
+### Turso / libSQL
+
+```bash
+npm run db:up:turso
+export DB_DRIVER=turso
+export TURSO_DATABASE_URL=http://127.0.0.1:8080
+# Postgres SQL migrations do not apply — plan a SQLite-shaped schema before using in prod
+```
+
+### Supabase Postgres (current default)
+
+Keep `SUPABASE_DATABASE_URL` + Auth keys. Optional: also set `DATABASE_URL` to the same string and `DB_DRIVER=supabase-pg` to use `getPostgres()` beside the Supabase JS client.
 
 ---
 
-## Next decisions (when ready)
+## Migrations
 
-- [ ] Choose **Neon** vs **self-hosted Postgres** as the first non-Supabase DB
-- [ ] Confirm whether **Auth stays on Supabase** for phase 1
-- [ ] Pick query layer (**Drizzle** vs **Kysely** vs raw `postgres.js`)
-- [ ] Plan migration of RLS policies → app-layer authZ (or Postgres RLS on new host)
+`supabase/migrations/*.sql` apply to **any Postgres** target:
+
+```bash
+DATABASE_URL=… npm run db:migrate
+```
+
+Uses `psql`, or a one-shot `postgres:16-alpine` container if `psql` is missing. Tracks filenames in `_ag_schema_migrations`.
+
+Turso needs a separate migration story (not Postgres SQL).
+
+---
+
+## Recommended direction
+
+1. Phase 1: **Neon Cloud** or **self-hosted Postgres** + keep Supabase Auth.
+2. Keep **Neon OSS** script available for bespoke scale-out labs.
+3. Add **Hyperdrive** when Cloudflare Workers is a primary edge.
+4. Treat **Turso** as optional edge SQLite — only after an explicit schema port.
+
+Supabase JS packages stay Dependabot-tracked until Auth is cut over.

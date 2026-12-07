@@ -2,13 +2,13 @@
 
 One codebase, several runtimes. Pick the adapter with `ADAPTER` at build time.
 
-| Target                         | Adapter      | How to run                                              |
-| ------------------------------ | ------------ | ------------------------------------------------------- |
-| **Netlify** (current)          | `netlify`    | Git → Netlify; `netlify.toml` sets `ADAPTER=netlify`    |
-| **Cloudflare Workers**         | `cloudflare` | `ADAPTER=cloudflare npm run build` → `npx wrangler deploy` |
-| **Coolify / Podman / Docker**  | `node`       | `docker compose up --build` or Coolify Dockerfile build |
-| **Proxmox LXC / bare metal**   | `node`       | Container image **or** `ADAPTER=node npm run build && node build` |
-| **adapter-auto** (CI default)  | `auto`       | Detects Netlify/Cloudflare/Vercel when `ADAPTER` unset  |
+| Target                        | Adapter      | How to run                                                        |
+| ----------------------------- | ------------ | ----------------------------------------------------------------- |
+| **Netlify** (current)         | `netlify`    | Git → Netlify; `netlify.toml` sets `ADAPTER=netlify`              |
+| **Cloudflare Workers**        | `cloudflare` | `ADAPTER=cloudflare npm run build` → `npx wrangler deploy`        |
+| **Coolify / Podman / Docker** | `node`       | `docker compose up --build` or Coolify Dockerfile build           |
+| **Proxmox LXC / bare metal**  | `node`       | Container image **or** `ADAPTER=node npm run build && node build` |
+| **adapter-auto** (CI default) | `auto`       | Detects Netlify/Cloudflare/Vercel when `ADAPTER` unset            |
 
 ```bash
 ADAPTER=auto npm run build       # default
@@ -58,13 +58,13 @@ curl -s http://127.0.0.1:3000/api/health
 
 **Proxy headers (adapter-node):**
 
-| Variable           | Typical value          |
-| ------------------ | ---------------------- |
-| `ORIGIN`           | `https://animalgarage.net` |
-| `PROTOCOL_HEADER`  | `x-forwarded-proto`    |
-| `HOST_HEADER`      | `x-forwarded-host`     |
-| `ADDRESS_HEADER`   | `x-forwarded-for`      |
-| `XFF_DEPTH`        | `1` (trusted proxies)  |
+| Variable          | Typical value              |
+| ----------------- | -------------------------- |
+| `ORIGIN`          | `https://animalgarage.net` |
+| `PROTOCOL_HEADER` | `x-forwarded-proto`        |
+| `HOST_HEADER`     | `x-forwarded-host`         |
+| `ADDRESS_HEADER`  | `x-forwarded-for`          |
+| `XFF_DEPTH`       | `1` (trusted proxies)      |
 
 ---
 
@@ -90,4 +90,6 @@ For **any** target when the public URL is `https://animalgarage.net`:
 - [ ] `SITE_LOCKED` only if you want maintenance mode
 - [ ] Never set `DEV_ADMIN` / `LOCAL_DEV_AUTH` on a public host
 
-Health: `GET /api/health` → `{ "ok": true }`.
+Health: `GET /api/health` → `{ "ok": true }` · `?deep=1` pings SQL when configured.
+
+**Database stacks:** [database-options.md](./database-options.md) · `deploy/db/` (Postgres, Neon OSS, Turso, Hyperdrive).

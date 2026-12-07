@@ -24,16 +24,7 @@ export function resolveDbConfig(env: Record<string, string | undefined>): {
 		null;
 
 	if (explicit) {
-		if (
-			![
-				'postgres',
-				'neon',
-				'supabase-pg',
-				'hyperdrive',
-				'turso',
-				'none'
-			].includes(explicit)
-		) {
+		if (!['postgres', 'neon', 'supabase-pg', 'hyperdrive', 'turso', 'none'].includes(explicit)) {
 			throw new Error(`Unknown DB_DRIVER="${explicit}"`);
 		}
 		return { driver: explicit, url: explicit === 'none' ? null : url };

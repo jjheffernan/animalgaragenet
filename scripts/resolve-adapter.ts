@@ -8,9 +8,7 @@ import type { Adapter } from '@sveltejs/kit';
 
 export type AdapterName = 'auto' | 'node' | 'netlify' | 'cloudflare';
 
-export async function resolveAdapter(
-	name = process.env.ADAPTER ?? 'auto'
-): Promise<Adapter> {
+export async function resolveAdapter(name = process.env.ADAPTER ?? 'auto'): Promise<Adapter> {
 	const key = name.toLowerCase() as AdapterName;
 
 	switch (key) {
@@ -35,8 +33,6 @@ export async function resolveAdapter(
 			return auto();
 		}
 		default:
-			throw new Error(
-				`Unknown ADAPTER="${name}". Use one of: auto, node, netlify, cloudflare`
-			);
+			throw new Error(`Unknown ADAPTER="${name}". Use one of: auto, node, netlify, cloudflare`);
 	}
 }

@@ -1,6 +1,12 @@
 import { createClient, type Client as LibsqlClient } from '@libsql/client';
 import postgres, { type Sql } from 'postgres';
-import { DB_DRIVER, DATABASE_URL, SUPABASE_DATABASE_URL, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN } from '$app/env/private';
+import {
+	DB_DRIVER,
+	DATABASE_URL,
+	SUPABASE_DATABASE_URL,
+	TURSO_DATABASE_URL,
+	TURSO_AUTH_TOKEN
+} from '$app/env/private';
 import { isPostgresDriver, resolveDbConfig, type DbDriver } from './config.ts';
 
 let pg: Sql | null = null;

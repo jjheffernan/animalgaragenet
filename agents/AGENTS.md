@@ -86,7 +86,14 @@ test -f agents/ponytail/SKILL.md && echo OK
 
 Broken `agents/automate` with missing `~/.cursor/skills-cursor/automate` is expected on machines without Cursor — agents still work; only those skill files are unavailable.
 
-Optional upstream refresh: `npx skills add supabase/agent-skills`
+Optional upstream refresh:
+
+```bash
+npx skills add supabase/agent-skills -y -p
+npx skills add saleor/agent-skills --skill saleor-core -y -p
+# restore from lock after clone:
+npx skills install -y -p
+```
 
 ### Project-specific agent skills
 
@@ -100,6 +107,8 @@ Symlinks: `.cursor/skills/ponytail` → `../../agents/ponytail`, `.cursor/skills
 ### Upstream skills (also symlinked)
 
 **Svelte plugin** (`svelte-code-writer`, `svelte-core-bestpractices`, `svelte-file-editor`) and **Supabase plugin** (`supabase`, `supabase-postgres-best-practices`) — see `.cursor/settings.json` (`plugins.*.enabled: true`).
+
+**Saleor** (`saleor-core` from `saleor/agent-skills`) — installed via skills.sh into `.agents/skills/` (gitignored); lockfile `skills-lock.json` is committed. Symlinks: `agents/saleor-core`, `.cursor/skills/saleor-core`. Use when wiring discounts, stock, webhooks, or debugging Saleor backend behavior. Related storefront skills available: `saleor-storefront`, `storefront-builder` (`npx skills add saleor/agent-skills -l`).
 
 **Required Svelte workflow** (any `.svelte` / `.svelte.ts` / `.svelte.js` change):
 

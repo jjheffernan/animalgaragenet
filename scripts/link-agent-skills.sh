@@ -87,11 +87,24 @@ else
 	echo "skip: Supabase plugin cache missing — enable plugins.supabase in .cursor/settings.json"
 fi
 
+# skills.sh Saleor install (project lockfile) — restore then link for Cursor discovery
+if [[ -f "$ROOT/skills-lock.json" ]] && command -v npx >/dev/null 2>&1; then
+	if [[ ! -f "$ROOT/.agents/skills/saleor-core/SKILL.md" ]]; then
+		(cd "$ROOT" && npx skills install -y -p) || echo "skip: skills install failed"
+	fi
+fi
+if [[ -d "$ROOT/.agents/skills/saleor-core" ]]; then
+	ln -sfn ../.agents/skills/saleor-core "$AGENTS/saleor-core"
+	ln -sfn ../../.agents/skills/saleor-core "$CURSOR_SKILLS/saleor-core"
+	echo "linked saleor-core from .agents/skills"
+fi
+
 for entry in "$AGENTS"/supabase "$AGENTS"/supabase-postgres-best-practices \
-	"$AGENTS"/svelte-code-writer "$AGENTS"/svelte-core-bestpractices "$AGENTS"/svelte-file-editor.md; do
+	"$AGENTS"/svelte-code-writer "$AGENTS"/svelte-core-bestpractices "$AGENTS"/svelte-file-editor.md \
+	"$AGENTS"/saleor-core; do
 	name="$(basename "$entry")"
 	if [[ -L "$entry" ]] && [[ ! -e "$entry" ]]; then
-		echo "broken: agents/$name — enable Svelte + Supabase plugins in .cursor/settings.json"
+		echo "broken: agents/$name — enable plugins or run: npx skills install -y -p"
 	elif [[ -e "$entry" ]]; then
 		echo "ok: agents/$name"
 	fi

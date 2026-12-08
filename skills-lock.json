@@ -1,4 +1,12 @@
 {
-	"version": 1,
-	"skills": {}
+  "skills": {
+    "saleor-core": {
+      "commit": "fb1a57255f58950962f6e474ccba1cade40f5163",
+      "computedHash": "710aeae4ad55baa84f0451e97c8eb14460bf2b6985733d607e63acd470c8d3ce",
+      "skillPath": "skills/saleor-core/SKILL.md",
+      "source": "saleor/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
 }

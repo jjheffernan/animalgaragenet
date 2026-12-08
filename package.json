@@ -19,6 +19,7 @@
 		"db:down:postgres": "docker compose -f deploy/db/compose.postgres.yaml down",
 		"db:down:turso": "docker compose -f deploy/db/compose.turso.yaml down",
 		"db:migrate": "bash scripts/db-migrate.sh",
+		"probe:saleor": "tsx --env-file=.env scripts/probe-saleor.ts",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

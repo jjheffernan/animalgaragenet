@@ -21,7 +21,7 @@ export const PRODUCTS_QUERY = `
             }
           }
           category { id name slug }
-          variants(first: 1) {
+          variants {
             id
             name
             sku
@@ -121,7 +121,7 @@ export const COLLECTION_PRODUCTS_QUERY = `
               }
             }
             category { id name slug }
-            variants(first: 1) {
+            variants {
               id
               name
               sku
@@ -151,7 +151,7 @@ export const PRODUCT_SEARCH_QUERY = `
             }
           }
           category { id name slug }
-          variants(first: 1) {
+          variants {
             id
             name
             sku

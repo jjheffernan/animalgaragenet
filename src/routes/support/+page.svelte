@@ -45,9 +45,5 @@
 				</li>
 			{/each}
 		</ul>
-
-		<p class="mt-8 text-sm text-zinc-500">
-			Prefer real-time help? Join our Discord for faster support from the squad.
-		</p>
 	</AnimatedReveal>
 </section>

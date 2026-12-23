@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolvePath } from '#lib/utils/paths.ts';
 	import NewsletterSignup from '#lib/components/marketing/NewsletterSignup.svelte';
-	import SocialLinks from '#lib/components/marketing/SocialLinks.svelte';
 
 	const helpfulLinkColumns = [
 		[
@@ -28,19 +27,13 @@
 	] as const;
 
 	const helpfulLinks = helpfulLinkColumns.flat();
-
-	const businessHours = [
-		{ days: 'Mon – Fri', hours: '9am – 6pm PT' },
-		{ days: 'Saturday', hours: '10am – 4pm PT' },
-		{ days: 'Sunday', hours: 'Closed' }
-	] as const;
 </script>
 
 <footer class="border-t border-zinc-800 bg-zinc-950">
 	<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8">
-		<div class="grid gap-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-10">
-			<!-- Brand: logo, address, hours -->
-			<div class="lg:col-span-4">
+		<div class="grid gap-5 lg:grid-cols-2 lg:gap-x-12 lg:gap-y-10">
+			<!-- Brand: logo + newsletter -->
+			<div>
 				<a href={resolvePath('/')} class="inline-flex items-center gap-3">
 					<img src="/logo.svg" alt="" width="40" height="40" class="h-10 w-10 shrink-0" />
 					<span class="font-display text-lg font-bold tracking-widest text-white uppercase">
@@ -48,66 +41,16 @@
 					</span>
 				</a>
 
-				<address
-					class="mt-3 space-y-0.5 text-sm leading-relaxed text-zinc-500 not-italic lg:mt-5 lg:space-y-1"
-				>
-					<p class="text-zinc-400">Animal Garage HQ</p>
-					<p>123 Redline Drive</p>
-					<p>Los Angeles, CA 90001</p>
-				</address>
-
-				<div class="mt-3 lg:mt-5">
-					<p class="text-xs font-bold tracking-widest text-zinc-400 uppercase">Business Hours</p>
-					<ul class="mt-2 space-y-1 text-sm text-zinc-500 lg:mt-3 lg:space-y-2">
-						{#each businessHours as row (row.days)}
-							<li class="flex justify-between gap-4">
-								<span>{row.days}</span>
-								<span class="text-zinc-400">{row.hours}</span>
-							</li>
-						{/each}
-					</ul>
-				</div>
-
 				<div class="mt-4 w-full lg:mt-6 lg:max-w-sm [&_form]:space-y-2 lg:[&_form]:space-y-3">
 					<NewsletterSignup />
 				</div>
 			</div>
 
-			<!-- Contact + social -->
-			<div class="lg:col-span-2">
-				<p class="text-xs font-bold tracking-widest text-zinc-400 uppercase">Get in Touch</p>
-				<ul class="mt-3 space-y-0 text-sm lg:mt-4 lg:space-y-1">
-					<li>
-						<a
-							href="tel:+15558675309"
-							class="block py-1.5 text-zinc-500 transition hover:text-red-500 lg:py-2.5"
-						>
-							(555) 867-5309
-						</a>
-					</li>
-					<li>
-						<a
-							href="mailto:support@animalgarage.com"
-							class="block py-1.5 text-zinc-500 transition hover:text-red-500 lg:py-2.5"
-						>
-							support@animalgarage.com
-						</a>
-					</li>
-				</ul>
-
-				<div class="mt-4 lg:mt-6">
-					<p class="text-xs font-bold tracking-widest text-zinc-400 uppercase">Follow Us</p>
-					<div class="mt-2 lg:mt-3 [&_a]:h-9 [&_a]:w-9 lg:[&_a]:h-11 lg:[&_a]:w-11">
-						<SocialLinks />
-					</div>
-				</div>
-			</div>
-
 			<!-- Helpful links — desktop -->
-			<div class="hidden lg:col-span-6 lg:col-start-7 lg:block">
+			<div class="hidden lg:block">
 				<p class="text-xs font-bold tracking-widest text-zinc-400 uppercase">Helpful Links</p>
 				<div class="mt-4 grid grid-cols-3 gap-x-8 gap-y-1">
-					{#each helpfulLinkColumns as column, columnIndex (columnIndex)}
+					{#each helpfulLinkColumns as column (column[0].href)}
 						<ul class="space-y-1.5">
 							{#each column as link (link.href)}
 								<li>

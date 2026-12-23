@@ -1,28 +1,24 @@
-/** Platforms shown in footer SocialLinks and account connections. */
+/** Platforms used for account connections. */
 export const SOCIAL_PLATFORMS = [
 	{
 		id: 'instagram',
 		label: 'Instagram',
-		icon: 'instagram',
-		brandHref: 'https://instagram.com/animalgarage'
+		icon: 'instagram'
 	},
 	{
 		id: 'youtube',
 		label: 'YouTube',
-		icon: 'youtube',
-		brandHref: 'https://youtube.com/@animalgarage'
+		icon: 'youtube'
 	},
 	{
 		id: 'tiktok',
 		label: 'TikTok',
-		icon: 'tiktok',
-		brandHref: 'https://tiktok.com/@animalgarage'
+		icon: 'tiktok'
 	},
 	{
 		id: 'discord',
 		label: 'Discord',
-		icon: 'discord',
-		brandHref: 'https://discord.gg/animalgarage'
+		icon: 'discord'
 	}
 ] as const;
 

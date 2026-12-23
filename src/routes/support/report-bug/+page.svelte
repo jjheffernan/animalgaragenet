@@ -5,11 +5,11 @@
 
 	let { data }: { data: PageData } = $props();
 
-	let email = $state('');
+	let email = $derived(data.sessionEmail ?? '');
 	let category = $state('');
 	let description = $state('');
 	let steps = $state('');
-	let pageUrl = $state('');
+	let pageUrl = $derived(data.prefillUrl);
 	let submitting = $state(false);
 	let success = $state(false);
 	let error = $state<string | null>(null);
@@ -17,29 +17,27 @@
 
 	const isLoggedIn = $derived(Boolean(data.sessionEmail));
 
-	$effect(() => {
-		if (data.sessionEmail) {
-			email = data.sessionEmail;
-		}
-	});
+	function sameOriginReferrerPath(): string {
+		if (typeof document === 'undefined' || !document.referrer) return '';
 
-	$effect(() => {
-		if (data.prefillUrl) {
-			pageUrl = data.prefillUrl;
-			return;
-		}
-
-		if (typeof document !== 'undefined' && document.referrer) {
-			try {
-				const ref = new URL(document.referrer);
-				if (ref.origin === page.url.origin) {
-					pageUrl = `${ref.pathname}${ref.search}${ref.hash}`;
-				}
-			} catch {
-				// ignore invalid referrer
+		try {
+			const ref = new URL(document.referrer);
+			if (ref.origin === page.url.origin) {
+				return `${ref.pathname}${ref.search}${ref.hash}`;
 			}
+		} catch {
+			// ignore invalid referrer
 		}
-	});
+
+		return '';
+	}
+
+	function prefillPageUrlFromReferrer(node: HTMLInputElement) {
+		if (data.prefillUrl || node.value) return;
+
+		const next = sameOriginReferrerPath();
+		if (next) pageUrl = next;
+	}
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -99,8 +97,9 @@
 				{isLoggedIn ? data.sessionEmail : email || 'your email'} if we need more detail.
 			</p>
 			<p class="mt-6 text-sm text-zinc-500">
-				Need help right away? <a href="/contact" class="text-red-500 hover:underline">Contact us</a>
-				or join our Discord for faster support.
+				Need help right away? <a href="/contact" class="text-red-500 hover:underline">
+					Contact us
+				</a>.
 			</p>
 		{:else}
 			<form class="mt-10 space-y-6" onsubmit={handleSubmit}>
@@ -164,6 +163,7 @@
 						bind:value={pageUrl}
 						placeholder="Where you saw the bug (auto-filled when possible)"
 						class="mt-1 w-full rounded-sm border border-zinc-700 bg-zinc-900 px-4 py-3 text-white focus:border-red-600 focus:outline-none"
+						{@attach prefillPageUrlFromReferrer}
 					/>
 				</label>
 

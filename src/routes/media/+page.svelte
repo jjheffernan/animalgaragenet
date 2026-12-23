@@ -39,11 +39,7 @@
 
 		{#if data.tab === 'ugc'}
 			<AnimatedReveal>
-				<SectionHeading
-					title="UGC Wall"
-					subtitle="From the squad — tag @animalgarage"
-					align="center"
-				/>
+				<SectionHeading title="UGC Wall" subtitle="From the community" align="center" />
 			</AnimatedReveal>
 			<PaginatedListCanvas pagination={data.pagination} filters={mediaFilters} class="mt-8">
 				<UGCWall items={data.ugcItems} />

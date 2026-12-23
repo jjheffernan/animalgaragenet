@@ -16,7 +16,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 	const ping = await pingDatabase();
 	return json(
-		{ ...base, db: { ...base.db, ping } },
+		{ ...base, db: { ...base.db, ping: { ok: ping.ok, driver: ping.driver } } },
 		{ status: ping.ok || driver === 'none' ? 200 : 503 }
 	);
 };

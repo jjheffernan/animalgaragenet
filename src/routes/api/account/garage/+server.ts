@@ -4,6 +4,7 @@ import {
 	getUserGarageState,
 	saveUserVehicles
 } from '#lib/server/user-preferences/repository.ts';
+import { garageXpActions } from '#lib/data/garage-levels.ts';
 import type { SavedVehicle } from '#lib/types/domain.ts';
 import type { RequestHandler } from './$types';
 
@@ -59,13 +60,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ error: 'Invalid JSON' }, { status: 400 });
 	}
 
-	const amount = Number(body.amount ?? 0);
-	const actionId = body.actionId ? String(body.actionId) : undefined;
-	if (!Number.isFinite(amount) || amount <= 0) {
-		return json({ error: 'Invalid XP amount' }, { status: 400 });
+	const actionId = body.actionId ? String(body.actionId) : '';
+	const action = garageXpActions.find((item) => item.id === actionId);
+	if (!action) {
+		return json({ error: 'Unknown XP action' }, { status: 400 });
 	}
 
-	const state = await addGarageXp(locals.session.id, amount, actionId);
+	const state = await addGarageXp(locals.session.id, action.xp, action.id);
 	if (!state) {
 		return json({ error: 'Unable to award XP' }, { status: 500 });
 	}

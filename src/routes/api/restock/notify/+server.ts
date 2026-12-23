@@ -23,7 +23,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 	const productName = body.productName ? String(body.productName) : undefined;
 	const variantId = body.variantId ? String(body.variantId) : undefined;
 
-	if (!email.includes('@') || !productId) {
+	if (!email.includes('@') || email.length > 254 || !productId || productId.length > 128) {
 		return json({ error: 'Email and productId are required' }, { status: 400 });
 	}
 

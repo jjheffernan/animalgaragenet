@@ -1,5 +1,7 @@
 import { error, isHttpError, isRedirect, redirect } from '@sveltejs/kit';
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import { CatalogUnavailableError } from '#lib/server/catalog/fallback.ts';
+import { GhostContentUnavailableError } from '#lib/server/ghost/fallback.ts';
 import { SITE_LOCKED } from '$app/env/private';
 import { resolveAdminGate } from '#lib/server/auth/admin-gate.ts';
 import { isDevAdminEnabled, isProductionHostname } from '#lib/server/auth/local-dev.ts';
@@ -50,11 +52,39 @@ function decorateResponse(
 	traceHeaders: Record<string, string>
 ): Response {
 	response.headers.set(REQUEST_ID_HEADER, requestId);
+	response.headers.set('X-Frame-Options', 'DENY');
+	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+	if (!import.meta.env.DEV) {
+		response.headers.set(
+			'Content-Security-Policy',
+			[
+				"default-src 'self'",
+				"script-src 'self' 'unsafe-inline' https://js.stripe.com",
+				"style-src 'self' 'unsafe-inline'",
+				"img-src 'self' data: blob: https:",
+				"font-src 'self' data:",
+				"connect-src 'self' https:",
+				'frame-src https://js.stripe.com https://hooks.stripe.com https://m.stripe.network https://www.youtube.com https://www.youtube-nocookie.com',
+				"object-src 'none'",
+				"base-uri 'self'",
+				"form-action 'self'",
+				"frame-ancestors 'none'"
+			].join('; ')
+		);
+	}
 	for (const [name, value] of Object.entries(traceHeaders)) {
 		response.headers.set(name, value);
 	}
 	return response;
 }
+
+export const handleError: HandleServerError = ({ error: err }) => {
+	if (err instanceof CatalogUnavailableError || err instanceof GhostContentUnavailableError) {
+		return { message: 'This page is temporarily unavailable.' };
+	}
+	return { message: 'Internal Error' };
+};
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const requestId = resolveRequestId(event.request.headers.get(REQUEST_ID_HEADER));
@@ -134,6 +164,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		logOutcome(response.status);
 		return decorateResponse(response, requestId, traceHeaders);
 	} catch (err) {
+		if (err instanceof CatalogUnavailableError || err instanceof GhostContentUnavailableError) {
+			const unavailable = error(503, 'This page is temporarily unavailable.');
+			logOutcome(503);
+			throw unavailable;
+		}
 		const status = isHttpError(err) ? err.status : isRedirect(err) ? err.status : 500;
 		logOutcome(status);
 		throw err;

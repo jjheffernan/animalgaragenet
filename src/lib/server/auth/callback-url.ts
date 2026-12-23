@@ -1,5 +1,6 @@
 import { PUBLIC_SITE_URL } from '$app/env/public';
 import { isProductionHostname } from '#lib/server/auth/local-dev.ts';
+import { safeInternalRedirect } from '#lib/server/auth/safe-redirect.ts';
 
 function normalizeOrigin(origin: string): string {
 	return new URL(origin).origin;
@@ -47,6 +48,6 @@ export function resolveAuthCallbackOrigin(requestOrigin: string): string {
 
 export function buildAuthCallbackUrl(requestOrigin: string, redirectPath = '/account'): string {
 	const callbackUrl = new URL('/auth/callback', resolveAuthCallbackOrigin(requestOrigin));
-	callbackUrl.searchParams.set('redirect', redirectPath);
+	callbackUrl.searchParams.set('redirect', safeInternalRedirect(redirectPath));
 	return callbackUrl.toString();
 }

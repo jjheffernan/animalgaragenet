@@ -8,11 +8,13 @@ import {
 } from '#lib/auth/oauth.ts';
 import { createMockUser, exchangeOAuthCode, setSessionCookie } from '#lib/server/supabase/auth.ts';
 import { isSupabaseConfigured } from '#lib/server/supabase/client.ts';
+import { isProductionHostname } from '#lib/server/auth/local-dev.ts';
+import { safeInternalRedirect } from '#lib/server/auth/safe-redirect.ts';
 
 export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	const providerParam = url.searchParams.get('provider');
 	const isMock = url.searchParams.get('mock') === '1';
-	const redirectTo = url.searchParams.get('redirect') ?? '/account';
+	const redirectTo = safeInternalRedirect(url.searchParams.get('redirect'));
 	const code = url.searchParams.get('code');
 
 	if (!isMock && locals.supabase && code) {
@@ -23,7 +25,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 		throw redirect(303, redirectTo);
 	}
 
-	if (!isSupabaseConfigured()) {
+	if (!isSupabaseConfigured() && !isProductionHostname(url.hostname)) {
 		const provider = isOAuthProvider(providerParam) ? providerParam : 'google';
 		const email = url.searchParams.get('email') ?? mockOAuthEmail(provider);
 		const user = createMockUser(email, email.split('@')[0]);

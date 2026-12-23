@@ -10,21 +10,23 @@ import {
 import { createMockUser, setSessionCookie, signInWithOtp } from '#lib/server/supabase/auth.ts';
 import { createServerClient, isSupabaseConfigured } from '#lib/server/supabase/client.ts';
 import { handleOAuthAction } from '#lib/server/auth/oauth-action.ts';
+import { safeInternalRedirect } from '#lib/server/auth/safe-redirect.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.session) {
-		const redirectTo = url.searchParams.get('redirect') ?? '/account';
+		const redirectTo = safeInternalRedirect(url.searchParams.get('redirect'));
 		throw redirect(303, redirectTo);
 	}
 
 	const supabaseReady = isSupabaseConfigured();
+	const localDevAuthEnabled = isLocalDevAuthEnabled({ url });
 
 	return {
 		supabaseReady,
 		productionAuthMisconfigured: isProductionHostname(url.hostname) && !supabaseReady,
-		localDevAuthEnabled: isLocalDevAuthEnabled({ url }),
-		devAccounts: LOCAL_DEV_ACCOUNTS,
-		redirectTo: url.searchParams.get('redirect') ?? '/account'
+		localDevAuthEnabled,
+		devAccounts: localDevAuthEnabled ? LOCAL_DEV_ACCOUNTS : [],
+		redirectTo: safeInternalRedirect(url.searchParams.get('redirect'))
 	};
 };
 
@@ -33,8 +35,8 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const email = String(form.get('email') ?? '').trim();
 		const name = String(form.get('name') ?? '').trim();
-		const redirectTo = String(
-			form.get('redirect') ?? url.searchParams.get('redirect') ?? '/account'
+		const redirectTo = safeInternalRedirect(
+			String(form.get('redirect') ?? url.searchParams.get('redirect') ?? '/account')
 		);
 
 		if (!email || !email.includes('@')) {
@@ -76,8 +78,8 @@ export const actions: Actions = {
 
 		const form = await event.request.formData();
 		const email = String(form.get('email') ?? '').trim();
-		const redirectTo = String(
-			form.get('redirect') ?? event.url.searchParams.get('redirect') ?? '/account'
+		const redirectTo = safeInternalRedirect(
+			String(form.get('redirect') ?? event.url.searchParams.get('redirect') ?? '/account')
 		);
 
 		const account = LOCAL_DEV_ACCOUNTS.find((a) => a.email === email);

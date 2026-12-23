@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { SALEOR_WEBHOOK_SECRET } from '$app/env/private';
+import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
 import { isOrderMirrorEvent, mirrorSaleorOrderPayload } from '#lib/server/saleor/order-webhook.ts';
 import {
 	isStockRestockEvent,
@@ -22,7 +23,11 @@ export const POST: RequestHandler = async ({ request }) => {
 	const rawBody = await request.text();
 	const secret = SALEOR_WEBHOOK_SECRET?.trim();
 
-	if (secret) {
+	if (!secret) {
+		if (isProductionSiteUrl()) {
+			return json({ error: 'Webhook secret not configured' }, { status: 503 });
+		}
+	} else {
 		const signature = readSaleorSignature(request);
 		if (!signature) {
 			return json({ error: 'Missing Saleor-Signature' }, { status: 401 });

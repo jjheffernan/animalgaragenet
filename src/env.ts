@@ -53,6 +53,7 @@ export const variables = defineEnvVars({
 
 	// Support / observability
 	BUG_REPORT_WEBHOOK_URL: { schema: optional },
+	METRICS_TOKEN: { schema: optional },
 	OTEL_EXPORTER_OTLP_ENDPOINT: { schema: optional },
 	OTEL_EXPORTER_OTLP_PROTOCOL: { schema: optional },
 	OTEL_SERVICE_NAME: { schema: optional },

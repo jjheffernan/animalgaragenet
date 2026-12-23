@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { isSocialOAuthConfigured, socialOAuthAuthorizeUrl } from '#lib/auth/social-oauth.ts';
 import { SOCIAL_PLATFORMS } from '#lib/data/social-platforms.ts';
+import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
 import {
 	getUserSocialConnections,
 	updateUserSocialConnection
@@ -68,6 +69,10 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 			},
 			{ status: 501 }
 		);
+	}
+
+	if (parsed.action === 'connect' && isProductionSiteUrl()) {
+		return json({ error: 'Social linking is not available yet.' }, { status: 503 });
 	}
 
 	const next =

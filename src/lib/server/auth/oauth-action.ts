@@ -3,12 +3,13 @@ import { isOAuthProvider, mockCallbackUrl, type OAuthProvider } from '#lib/auth/
 import { isProductionHostname } from '#lib/server/auth/local-dev.ts';
 import { signInWithOAuth } from '#lib/server/supabase/auth.ts';
 import { createServerClient } from '#lib/server/supabase/client.ts';
+import { safeInternalRedirect } from '#lib/server/auth/safe-redirect.ts';
 
 /** Shared form action for OAuth sign-in / sign-up pages (SSR PKCE — no browser anon key). */
 export async function handleOAuthAction(event: RequestEvent) {
 	const form = await event.request.formData();
 	const providerRaw = String(form.get('provider') ?? '');
-	const redirectTo = String(form.get('redirect') ?? '/account');
+	const redirectTo = safeInternalRedirect(String(form.get('redirect') ?? '/account'));
 
 	if (!isOAuthProvider(providerRaw)) {
 		return fail(400, { error: 'Invalid OAuth provider.' });

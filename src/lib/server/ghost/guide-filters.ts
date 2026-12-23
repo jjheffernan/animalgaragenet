@@ -2,7 +2,6 @@ import { mockGuides } from '#lib/data/mock/guides.ts';
 import type { Guide } from '#lib/types/domain.ts';
 import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
 import { ghostFetch, isGhostEnabled } from './client';
-import { guardMockGhostFallback } from './fallback';
 import type { GhostPostsResponse } from './types';
 
 export interface GuideFilterOption {
@@ -104,8 +103,19 @@ export async function getGuideFilterOptions(): Promise<GuideFilterOptions> {
 			return ghost;
 		}
 		if (isProductionSiteUrl()) {
-			guardMockGhostFallback({ ghostAttemptFailed: ghost === null });
+			return (
+				ghost ?? {
+					categories: [ALL_GUIDE_FILTER],
+					topics: [],
+					tags: [],
+					source: 'ghost'
+				}
+			);
 		}
+	}
+
+	if (isProductionSiteUrl()) {
+		return { categories: [ALL_GUIDE_FILTER], topics: [], tags: [], source: 'ghost' };
 	}
 
 	return mockGuideFilterOptions();

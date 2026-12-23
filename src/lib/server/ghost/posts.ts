@@ -1,7 +1,7 @@
 import { getBlogPostBySlug, mockBlogPosts } from '#lib/data/mock/blog.ts';
 import { getGuideBySlug, mockGuides } from '#lib/data/mock/guides.ts';
 import type { BlogPost, Guide } from '#lib/types/domain.ts';
-import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import { ghostFetch, isGhostEnabled } from './client';
 import { guardMockGhostFallback } from './fallback';
 import { mapGhostPostToBlogPost, mapGhostPostToGuide } from './mappers';
@@ -12,7 +12,7 @@ import type { GhostContentTag, GhostPostResponse, GhostPostsResponse } from './t
 const GHOST_INCLUDES = 'tags,authors';
 
 function allowMockGhostFallback(): boolean {
-	return !isGhostEnabled() || !isProductionSiteUrl();
+	return mocksAllowed();
 }
 
 function resolveGhostList<T>(result: T[] | null, mock: T[]): T[] {
@@ -82,7 +82,7 @@ async function fetchPostBySlug<T extends Guide | BlogPost>(
 
 export async function listGuides(): Promise<Guide[]> {
 	if (!isGhostEnabled()) {
-		return mockGuides;
+		return mocksAllowed() ? mockGuides : [];
 	}
 
 	const guides = await fetchPostsByTag('guide');
@@ -91,7 +91,7 @@ export async function listGuides(): Promise<Guide[]> {
 
 export async function getGuide(slug: string): Promise<Guide | undefined> {
 	if (!isGhostEnabled()) {
-		return getGuideBySlug(slug);
+		return mocksAllowed() ? getGuideBySlug(slug) : undefined;
 	}
 
 	const guide = await fetchPostBySlug('guide', slug, mapGhostPostToGuide);
@@ -100,7 +100,7 @@ export async function getGuide(slug: string): Promise<Guide | undefined> {
 
 export async function listBlogPosts(): Promise<BlogPost[]> {
 	if (!isGhostEnabled()) {
-		return mockBlogPosts;
+		return mocksAllowed() ? mockBlogPosts : [];
 	}
 
 	const posts = await fetchPostsByTag('blog');
@@ -109,7 +109,7 @@ export async function listBlogPosts(): Promise<BlogPost[]> {
 
 export async function getBlogPost(slug: string): Promise<BlogPost | undefined> {
 	if (!isGhostEnabled()) {
-		return getBlogPostBySlug(slug);
+		return mocksAllowed() ? getBlogPostBySlug(slug) : undefined;
 	}
 
 	const post = await fetchPostBySlug('blog', slug, mapGhostPostToBlogPost);

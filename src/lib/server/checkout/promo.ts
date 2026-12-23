@@ -5,6 +5,7 @@ import { LIMITS } from '#lib/server/validation/limits.ts';
 import type { CheckoutDisplay, MockPromoState } from '#lib/types/checkout.ts';
 import { resolveChannelForLocale } from '#lib/server/saleor/channels.ts';
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import {
 	applyPromoCode,
 	ensureCheckout,
@@ -94,6 +95,10 @@ export async function redeemCode(
 		};
 	}
 
+	if (!mocksAllowed()) {
+		return { ok: false, message: 'Checkout is not configured.' };
+	}
+
 	const promo = findMockPromoCode(code);
 	if (!promo) {
 		return { ok: false, message: 'Invalid or expired code.' };
@@ -156,5 +161,9 @@ export async function getPromoStatus(cookies: Cookies): Promise<{
 		return { saleorEnabled, checkout, mockPromo: null };
 	}
 
-	return { saleorEnabled, checkout: null, mockPromo: getMockPromo(cookies) };
+	return {
+		saleorEnabled,
+		checkout: null,
+		mockPromo: mocksAllowed() ? getMockPromo(cookies) : null
+	};
 }

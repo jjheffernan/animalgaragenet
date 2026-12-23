@@ -9,8 +9,8 @@ import {
 	getStaffPickProducts
 } from '#lib/server/catalog/collections.ts';
 import { listGuides } from '#lib/server/ghost/posts.ts';
-import { createAdminClient } from '#lib/server/supabase/admin.ts';
 import { enrichTestimonialsWithPhotos } from '#lib/server/media/repository.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import {
 	getDefaultHeroSection,
 	getHomepageFeaturedSections
@@ -50,8 +50,7 @@ export const load: PageServerLoad = async () => {
 	]);
 
 	const ugcFromTestimonials = testimonialsToUgcItems(enrichedApproved);
-	const supabaseConfigured = createAdminClient() !== null;
-	const ugc = supabaseConfigured && ugcFromTestimonials.length > 0 ? ugcFromTestimonials : mockUGC;
+	const ugc = ugcFromTestimonials.length > 0 ? ugcFromTestimonials : mocksAllowed() ? mockUGC : [];
 
 	return {
 		collections,
@@ -61,8 +60,8 @@ export const load: PageServerLoad = async () => {
 		ugc,
 		builds: (await getFeaturedPublicBuilds(3)).slice(0, 3),
 		guides: guides.slice(0, 3),
-		brands: mockBrands.slice(0, 8),
-		popularModels: mockPopularModels,
+		brands: mocksAllowed() ? mockBrands.slice(0, 8) : [],
+		popularModels: mocksAllowed() ? mockPopularModels : [],
 		activeCampaign: activeCampaign ?? null,
 		featuredTestimonials,
 		heroSection: featuredSections.hero ?? getDefaultHeroSection(),

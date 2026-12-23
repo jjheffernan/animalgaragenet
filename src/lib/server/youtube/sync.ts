@@ -1,6 +1,7 @@
 import type { Video } from '#lib/types/domain.ts';
 import { YOUTUBE_API_KEY } from '$app/env/private';
 import { mockVideos } from '#lib/data/mock/videos.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import { upsertSyncedVideos } from '#lib/server/youtube/repository.ts';
 
 /** Raw payload from YouTube Data API v3 (subset). */
@@ -149,6 +150,7 @@ export async function fetchChannelVideos(
 	channelId: string
 ): Promise<YouTubeApiVideo[]> {
 	if (!apiKey) {
+		if (!mocksAllowed()) return [];
 		return mockVideos.slice(0, 4).map((v) => ({
 			youtubeId: v.youtubeId,
 			title: v.title,

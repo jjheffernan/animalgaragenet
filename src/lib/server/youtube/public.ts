@@ -6,6 +6,7 @@ import {
 } from '#lib/data/mock/videos.ts';
 import { createAdminClient } from '#lib/server/supabase/admin.ts';
 import { getPublicVideoById, listPublicVideos } from '#lib/server/youtube/repository.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import type { Video } from '#lib/types/domain.ts';
 
 function sortByPublishedDesc(videos: Video[]): Video[] {
@@ -14,23 +15,22 @@ function sortByPublishedDesc(videos: Video[]): Video[] {
 	);
 }
 
+function mockWatchHub(): { featuredVideo: Video | undefined; listVideos: Video[] } {
+	if (!mocksAllowed()) return { featuredVideo: undefined, listVideos: [] };
+	const featuredVideo = getLatestVideo();
+	const listVideos = featuredVideo ? getVideosExcluding(featuredVideo) : [...mockVideos];
+	return { featuredVideo, listVideos };
+}
+
 export async function loadWatchHubVideos(): Promise<{
 	featuredVideo: Video | undefined;
 	listVideos: Video[];
 }> {
 	const admin = createAdminClient();
-	if (!admin) {
-		const featuredVideo = getLatestVideo();
-		const listVideos = featuredVideo ? getVideosExcluding(featuredVideo) : [...mockVideos];
-		return { featuredVideo, listVideos };
-	}
+	if (!admin) return mockWatchHub();
 
 	const dbVideos = await listPublicVideos(100);
-	if (dbVideos.length === 0) {
-		const featuredVideo = getLatestVideo();
-		const listVideos = featuredVideo ? getVideosExcluding(featuredVideo) : [...mockVideos];
-		return { featuredVideo, listVideos };
-	}
+	if (dbVideos.length === 0) return mockWatchHub();
 
 	const sorted = sortByPublishedDesc(dbVideos);
 	const featuredVideo = sorted[0];
@@ -40,12 +40,12 @@ export async function loadWatchHubVideos(): Promise<{
 
 export async function resolveWatchVideo(id: string): Promise<Video | null> {
 	const admin = createAdminClient();
-	if (!admin) return getVideoById(id) ?? null;
+	if (!admin) return mocksAllowed() ? (getVideoById(id) ?? null) : null;
 
 	const fromDb = await getPublicVideoById(id);
 	if (fromDb) return fromDb;
 
-	return getVideoById(id) ?? null;
+	return mocksAllowed() ? (getVideoById(id) ?? null) : null;
 }
 
 /** Homepage video strip — Supabase `videos` when synced, mock fallback otherwise. */

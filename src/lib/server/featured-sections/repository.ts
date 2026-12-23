@@ -8,6 +8,7 @@ import type {
 } from '#lib/types/featured-section.ts';
 import { HOMEPAGE_SECTION_KEYS as SECTION_KEYS } from '#lib/types/featured-section.ts';
 import { getActiveCampaign } from '#lib/data/mock/campaigns.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 
 const mockSections = new Map<string, FeaturedSection>();
 
@@ -15,7 +16,7 @@ const STATIC_HERO_FALLBACK = {
 	headline: 'Garage Culture Delivered',
 	subheadline:
 		'Merch, media, and the raw energy of the shop floor — Animal Garage is your automotive brand touchpoint.',
-	image: 'https://picsum.photos/seed/aghero/1920/1080'
+	image: ''
 } as const;
 
 const STATIC_UGC_FALLBACK: UgcSectionContent = {
@@ -34,7 +35,7 @@ function rowToSection(row: Record<string, unknown>): FeaturedSection {
 }
 
 function mockHeroSection(): FeaturedSection {
-	const campaign = getActiveCampaign();
+	const campaign = mocksAllowed() ? getActiveCampaign() : undefined;
 	return {
 		id: 'mock-hero',
 		sectionKey: 'hero',
@@ -61,7 +62,7 @@ function mockUgcSection(): FeaturedSection {
 }
 
 function mockCampaignSection(): FeaturedSection {
-	const campaign = getActiveCampaign();
+	const campaign = mocksAllowed() ? getActiveCampaign() : undefined;
 	return {
 		id: 'mock-campaign',
 		sectionKey: 'campaign',
@@ -121,7 +122,16 @@ export async function getFeaturedSection(sectionKey: string): Promise<FeaturedSe
 		.maybeSingle();
 
 	if (error || !data) return fallbackSection(sectionKey);
-	return rowToSection(data);
+	return stripPlaceholderImage(rowToSection(data));
+}
+
+function stripPlaceholderImage(section: FeaturedSection): FeaturedSection {
+	if (mocksAllowed()) return section;
+	const image = section.content.image;
+	if (typeof image === 'string' && image.includes('picsum.photos')) {
+		return { ...section, content: { ...section.content, image: '' } };
+	}
+	return section;
 }
 
 /** Load all homepage section keys in one round-trip (hero always present). */
@@ -145,7 +155,7 @@ export async function getHomepageFeaturedSections(): Promise<
 	const byKey = new Map<string, FeaturedSection>();
 	if (!error && data) {
 		for (const row of data) {
-			const section = rowToSection(row);
+			const section = stripPlaceholderImage(rowToSection(row));
 			byKey.set(section.sectionKey, section);
 		}
 	}

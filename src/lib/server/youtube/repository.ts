@@ -1,4 +1,5 @@
 import { mockYouTubeChannels } from '#lib/data/mock/youtube-channels.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import { createAdminClient } from '#lib/server/supabase/admin.ts';
 import { trimToMax } from '#lib/server/validation/limits.ts';
 import type { Video } from '#lib/types/domain.ts';
@@ -54,6 +55,7 @@ function rowToVideo(row: Record<string, unknown>): Video {
 export async function listYouTubeChannels(): Promise<YouTubeChannelRecord[]> {
 	const admin = createAdminClient();
 	if (!admin) {
+		if (!mocksAllowed()) return [];
 		return mockYouTubeChannels.map((c) => ({
 			id: c.id,
 			channelId: c.channelId,

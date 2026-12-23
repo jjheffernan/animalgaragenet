@@ -1,6 +1,7 @@
 import { getActiveDeals as getMockActiveDeals } from '#lib/data/mock/deals.ts';
 import { getHeroCampaign, getUpcomingCampaign } from '#lib/data/mock/campaigns.ts';
 import { createAdminClient } from '#lib/server/supabase/admin.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import type { Campaign, Deal } from '#lib/types/domain.ts';
 
 const mockStore: Deal[] = [];
@@ -49,6 +50,7 @@ function dealToCampaign(deal: Deal): Campaign {
 async function listScheduledDealsRaw(_now = new Date()): Promise<Deal[]> {
 	const admin = createAdminClient();
 	if (!admin) {
+		if (!mocksAllowed()) return [];
 		const source = mockStore.length > 0 ? mockStore : getMockActiveDeals();
 		return source.filter((deal) => deal.active);
 	}
@@ -61,7 +63,7 @@ async function listScheduledDealsRaw(_now = new Date()): Promise<Deal[]> {
 		.order('created_at', { ascending: false });
 
 	if (error || !data) {
-		return getMockActiveDeals().filter((deal) => deal.active);
+		return mocksAllowed() ? getMockActiveDeals().filter((deal) => deal.active) : [];
 	}
 
 	return data.map(rowToDeal);
@@ -76,6 +78,7 @@ export async function getUpcomingDropCampaign(now = new Date()): Promise<Campaig
 
 	if (upcoming) return dealToCampaign(upcoming);
 
+	if (!mocksAllowed()) return undefined;
 	return getUpcomingCampaign() ?? getHeroCampaign();
 }
 
@@ -83,6 +86,7 @@ export async function getUpcomingDropCampaign(now = new Date()): Promise<Campaig
 export async function listActiveDeals(now = new Date()): Promise<Deal[]> {
 	const admin = createAdminClient();
 	if (!admin) {
+		if (!mocksAllowed()) return [];
 		const source = mockStore.length > 0 ? mockStore : getMockActiveDeals();
 		return filterScheduled(source, now);
 	}
@@ -95,7 +99,7 @@ export async function listActiveDeals(now = new Date()): Promise<Deal[]> {
 		.order('created_at', { ascending: false });
 
 	if (error || !data) {
-		return filterScheduled(getMockActiveDeals(), now);
+		return mocksAllowed() ? filterScheduled(getMockActiveDeals(), now) : [];
 	}
 
 	return filterScheduled(data.map(rowToDeal), now);

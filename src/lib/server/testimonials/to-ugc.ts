@@ -5,7 +5,7 @@ import type { Testimonial } from '#lib/types/testimonial.ts';
 export function testimonialsToUgcItems(testimonials: Testimonial[]): UGCItem[] {
 	return testimonials.map((t) => ({
 		id: t.id,
-		image: t.photoUrls?.[0] ?? `https://picsum.photos/seed/ag-t-${t.id}/400/400`,
+		image: t.photoUrls?.[0] ?? '',
 		caption: t.title || t.body.slice(0, 120),
 		handle: `@${t.displayName.replace(/\s+/g, '').toLowerCase()}`
 	}));

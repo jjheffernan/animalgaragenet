@@ -4,6 +4,7 @@ import { getMockPromo } from '#lib/server/checkout/promo.ts';
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
 import { getCheckoutId, getCheckoutLines } from '#lib/server/saleor/checkout.ts';
 import { getFreeShippingThresholdForLocale } from '#lib/server/saleor/shipping-promo.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 
 // @saleor-migration: intentional — checkout scaffold load; see docs/commerce/saleor.md#quick-migration
 export const load: PageServerLoad = async ({ cookies, url }) => {
@@ -14,7 +15,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 		return {
 			saleorEnabled,
 			checkout: null,
-			mockPromo: getMockPromo(cookies),
+			mockPromo: mocksAllowed() ? getMockPromo(cookies) : null,
 			freeShippingThreshold: getFreeShippingThresholdForLocale(locale)
 		};
 	}

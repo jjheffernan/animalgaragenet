@@ -21,7 +21,7 @@ export function buildLogToThread(log: BuildLog, options: { featured?: boolean } 
 		year: log.year,
 		make: log.make,
 		model: log.model,
-		photos: [`https://picsum.photos/seed/ag-build-${log.id}/1200/800`],
+		photos: [],
 		modList: parseModList(log.modList),
 		featured: options.featured ?? false,
 		description: log.description,

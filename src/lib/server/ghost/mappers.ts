@@ -1,7 +1,7 @@
 import type { BlogPost, Guide } from '#lib/types/domain.ts';
 import type { GhostContentTag, GhostPost } from './types';
 
-const heroFallback = (seed: string) => `https://picsum.photos/seed/${seed}/1200/600`;
+const heroFallback = (_seed: string) => '';
 
 function formatPublishedDate(iso: string | null): string {
 	if (!iso) return '';

@@ -10,6 +10,7 @@ import {
 } from '#lib/server/testimonials/repository.ts';
 import { enrichTestimonialsWithPhotos } from '#lib/server/media/repository.ts';
 import { testimonialsToUgcItems } from '#lib/server/testimonials/to-ugc.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import { loadWatchHubVideos } from '#lib/server/youtube/public.ts';
 import type { UGCItem, Video } from '#lib/types/domain.ts';
 import type { PageServerLoad } from './$types';
@@ -21,7 +22,7 @@ export type MediaTab = (typeof MEDIA_TABS)[number];
 export async function _loadMediaUgcItems(): Promise<UGCItem[]> {
 	const admin = createAdminClient();
 	if (!admin) {
-		return mockUGC;
+		return mocksAllowed() ? mockUGC : [];
 	}
 
 	const featured = await listFeaturedTestimonials(48);
@@ -58,7 +59,9 @@ export const load: PageServerLoad = async ({ url }) => {
 							src: item.src,
 							category: 'Community'
 						}))
-					: mockMedia.filter((item) => item.type === 'image');
+					: mocksAllowed()
+						? mockMedia.filter((item) => item.type === 'image')
+						: [];
 			const result = paginateFromUrl(url, photoItems);
 			mediaItems = result.items;
 			pagination = result.pagination;
@@ -72,7 +75,36 @@ export const load: PageServerLoad = async ({ url }) => {
 			break;
 		}
 		default: {
-			const result = paginateFromUrl(url, mockMedia);
+			let allTabItems: MediaItem[];
+			if (mocksAllowed()) {
+				allTabItems = mockMedia;
+			} else {
+				const [{ listVideos }, ugcPhotos] = await Promise.all([
+					loadWatchHubVideos(),
+					listApprovedUgcGalleryItems(200)
+				]);
+				allTabItems = [
+					...listVideos.map((video) => ({
+						id: video.id,
+						title: video.title,
+						type: 'video' as const,
+						thumbnail: video.thumbnail,
+						src: video.youtubeId
+							? `https://www.youtube.com/watch?v=${video.youtubeId}`
+							: video.thumbnail,
+						category: 'Videos'
+					})),
+					...ugcPhotos.map((item) => ({
+						id: item.id,
+						title: item.title,
+						type: 'image' as const,
+						thumbnail: item.thumbnail,
+						src: item.src,
+						category: 'Community'
+					}))
+				];
+			}
+			const result = paginateFromUrl(url, allTabItems);
 			mediaItems = result.items;
 			pagination = result.pagination;
 		}

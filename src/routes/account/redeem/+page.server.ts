@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { getPromoStatus, redeemCode } from '#lib/server/checkout/promo.ts';
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
 import { MOCK_PROMO_CODES } from '#lib/data/mock/promo-codes.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies }) => {
@@ -10,7 +11,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		saleorEnabled: status.saleorEnabled,
 		checkout: status.checkout,
 		mockPromo: status.mockPromo,
-		mockCodesHint: isSaleorEnabled() ? [] : MOCK_PROMO_CODES.map((p) => p.code)
+		mockCodesHint: isSaleorEnabled() || !mocksAllowed() ? [] : MOCK_PROMO_CODES.map((p) => p.code)
 	};
 };
 

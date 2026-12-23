@@ -43,6 +43,6 @@ describe('buildLogToThread', () => {
 			featured: true,
 			linkedProductIds: []
 		});
-		expect(thread.photos[0]).toContain('picsum.photos');
+		expect(thread.photos).toEqual([]);
 	});
 });

@@ -24,6 +24,6 @@ describe('testimonialsToUgcItems', () => {
 		expect(item.id).toBe('t-1');
 		expect(item.caption).toBe('Great fitment');
 		expect(item.handle).toBe('@alexr');
-		expect(item.image).toContain('t-1');
+		expect(item.image).toBe('');
 	});
 });

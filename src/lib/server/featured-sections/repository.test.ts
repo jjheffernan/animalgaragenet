@@ -29,7 +29,7 @@ describe('featured-sections repository', () => {
 		expect(section.sectionKey).toBe('hero');
 		expect(section.content.headline).toBeTruthy();
 		expect(typeof section.content.headline).toBe('string');
-		expect(section.content.image).toBeTruthy();
+		expect(typeof section.content.image).toBe('string');
 	});
 
 	it('getFeaturedSection returns hero fallback in mock mode', async () => {

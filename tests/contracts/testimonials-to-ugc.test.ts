@@ -28,7 +28,7 @@ describe('testimonialsToUgcItems', () => {
 		expect(items).toHaveLength(1);
 		expect(items[0]).toEqual({
 			id: 't-1',
-			image: 'https://picsum.photos/seed/ag-t-t-1/400/400',
+			image: '',
 			caption: 'Solid crew',
 			handle: '@jordank'
 		});

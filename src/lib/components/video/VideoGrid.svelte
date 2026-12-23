@@ -2,7 +2,6 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { Video } from '#lib/types/domain.ts';
-	import { mockVideos } from '#lib/data/mock/videos.ts';
 	import VideoCard from '#lib/components/video/VideoCard.svelte';
 
 	interface Props {
@@ -12,7 +11,7 @@
 		class?: string;
 	}
 
-	let { videos = mockVideos, limit, onselect, class: className = '' }: Props = $props();
+	let { videos = [], limit, onselect, class: className = '' }: Props = $props();
 
 	const display = $derived(limit ? videos.slice(0, limit) : videos);
 

@@ -9,10 +9,12 @@
 		adminSectionTitle
 	} from '#lib/components/admin/admin-ui.ts';
 	import { mockMedia } from '#lib/data/mock/media.ts';
-	import { config } from '#lib/config/env.ts';
+	import { config, isProductionSiteUrl } from '#lib/config/env.ts';
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
+
+	const production = isProductionSiteUrl();
 
 	let selectedFile = $state<File | null>(null);
 	let uploadStatus = $state('');
@@ -229,25 +231,27 @@
 		{/if}
 	</section>
 
-	<section>
-		<h2 class={adminSectionTitle}>CDN mock gallery</h2>
-		<p class="mt-2 text-sm text-zinc-500">Reference tiles until S3 inventory API ships.</p>
-		<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each mockMedia as item (item.id)}
-				<article class="overflow-hidden rounded-sm border border-zinc-800 bg-zinc-900/50">
-					<img src={item.thumbnail} alt={item.title} class="aspect-video w-full object-cover" />
-					<div class="p-4">
-						<p class="font-medium text-white">{item.title}</p>
-						<p class="mt-1 text-xs text-zinc-500">{item.type} · {item.category}</p>
-						<p
-							class="mt-2 truncate font-mono text-[10px] text-zinc-600"
-							title={cdnUrl(`media/${item.id}`)}
-						>
-							{cdnUrl(`media/${item.id}`)}
-						</p>
-					</div>
-				</article>
-			{/each}
-		</div>
-	</section>
+	{#if !production}
+		<section>
+			<h2 class={adminSectionTitle}>CDN mock gallery</h2>
+			<p class="mt-2 text-sm text-zinc-500">Reference tiles until S3 inventory API ships.</p>
+			<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				{#each mockMedia as item (item.id)}
+					<article class="overflow-hidden rounded-sm border border-zinc-800 bg-zinc-900/50">
+						<img src={item.thumbnail} alt={item.title} class="aspect-video w-full object-cover" />
+						<div class="p-4">
+							<p class="font-medium text-white">{item.title}</p>
+							<p class="mt-1 text-xs text-zinc-500">{item.type} · {item.category}</p>
+							<p
+								class="mt-2 truncate font-mono text-[10px] text-zinc-600"
+								title={cdnUrl(`media/${item.id}`)}
+							>
+								{cdnUrl(`media/${item.id}`)}
+							</p>
+						</div>
+					</article>
+				{/each}
+			</div>
+		</section>
+	{/if}
 </div>

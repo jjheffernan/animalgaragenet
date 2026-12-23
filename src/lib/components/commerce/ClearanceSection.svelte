@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getClearanceProducts } from '#lib/data/mock/products.ts';
 	import type { Product } from '#lib/types/saleor.ts';
 	import MiniProductRow from '#lib/components/catalog/MiniProductRow.svelte';
 
@@ -11,7 +10,7 @@
 
 	let { products: productsProp, limit = 4, class: className = '' }: Props = $props();
 
-	const products = $derived(productsProp ?? getClearanceProducts());
+	const products = $derived(productsProp ?? []);
 </script>
 
 <MiniProductRow

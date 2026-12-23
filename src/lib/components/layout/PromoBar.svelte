@@ -3,11 +3,20 @@
 	import { getPromoBannerId, setPromoBannerId } from '#lib/cookies/client.ts';
 	import { getActiveBanners } from '#lib/data/mock/banners.ts';
 	import { getActiveCampaign } from '#lib/data/mock/campaigns.ts';
+	import { isProductionSiteUrl } from '#lib/config/env.ts';
 	import { resolvePath } from '#lib/utils/paths.ts';
 	import CountdownTimer from '#lib/components/marketing/CountdownTimer.svelte';
+	import type { PromoBanner } from '#lib/types/domain.ts';
 
-	const banners = getActiveBanners();
-	const campaign = getActiveCampaign();
+	const production = isProductionSiteUrl();
+	const productionBanner: PromoBanner = {
+		id: 'free-shipping',
+		message: 'FREE SHIPPING on orders over $75 — domestic US',
+		link: '/shop',
+		linkLabel: 'Shop Now'
+	};
+	const banners = production ? [productionBanner] : getActiveBanners();
+	const campaign = production ? undefined : getActiveCampaign();
 
 	function pickBannerIndex(): number {
 		if (banners.length <= 1) return 0;
@@ -24,16 +33,18 @@
 
 	const bannerIndex = pickBannerIndex();
 
-	$effect(() => {
-		promo.init();
-	});
-
 	const current = $derived(banners[bannerIndex] ?? banners[0]);
-	const endDate = $derived(current?.endDate ?? campaign?.availableUntil);
+	const endDate = $derived(
+		production ? current?.endDate : (current?.endDate ?? campaign?.availableUntil)
+	);
+
+	function initPromo() {
+		promo.init();
+	}
 </script>
 
 {#if promo.visible && current}
-	<div class="relative bg-red-600 text-white">
+	<div class="relative bg-red-600 text-white" {@attach initPromo}>
 		<div
 			class="mx-auto flex max-w-7xl items-center justify-center gap-4 px-4 py-2 text-xs font-medium tracking-wider uppercase sm:text-sm"
 		>

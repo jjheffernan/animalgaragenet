@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { PopularModel } from '#lib/types/domain.ts';
-	import { mockPopularModels } from '#lib/data/mock/popular-models.ts';
 
 	interface Props {
 		models?: PopularModel[];
 		class?: string;
 	}
 
-	let { models = mockPopularModels, class: className = '' }: Props = $props();
+	let { models = [], class: className = '' }: Props = $props();
 </script>
 
 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 {className}">

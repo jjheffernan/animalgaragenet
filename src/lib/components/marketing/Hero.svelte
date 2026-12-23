@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import AnimatedReveal from '#lib/components/shared/AnimatedReveal.svelte';
 	import CountdownTimer from '#lib/components/marketing/CountdownTimer.svelte';
+	import { isProductionSiteUrl } from '#lib/config/env.ts';
 	import { getHeroCampaign } from '#lib/data/mock/campaigns.ts';
 
 	interface HeroContent {
@@ -10,6 +11,9 @@
 		image?: string;
 		ctaLabel?: string;
 		ctaHref?: string;
+		endDate?: string;
+		availableFrom?: string;
+		availableUntil?: string;
 	}
 
 	interface Props {
@@ -20,13 +24,14 @@
 
 	let { content, campaignImage, showCountdown = true }: Props = $props();
 
-	const campaign = getHeroCampaign();
-	const bgImage = $derived(
-		content?.image ??
-			campaignImage ??
-			campaign?.heroImage ??
-			'https://picsum.photos/seed/aghero/1920/1080'
-	);
+	const production = isProductionSiteUrl();
+	const campaign = production ? undefined : getHeroCampaign();
+	const bgImage = $derived.by(() => {
+		const src = content?.image ?? campaignImage;
+		if (!src) return undefined;
+		if (production && src.includes('picsum.photos')) return undefined;
+		return src;
+	});
 	const headline = $derived(content?.headline ?? 'Garage Culture Delivered');
 	const subheadline = $derived(
 		content?.subheadline ??
@@ -34,24 +39,32 @@
 	);
 	const ctaLabel = $derived(content?.ctaLabel ?? 'Shop the Drop');
 	const ctaHref = $derived(content?.ctaHref ?? '/shop');
+	const contentCountdown = $derived(
+		content?.endDate ?? content?.availableUntil ?? content?.availableFrom
+	);
 	const isUpcoming = $derived(
-		campaign ? new Date(campaign.availableFrom).getTime() > Date.now() : false
+		content?.availableFrom
+			? new Date(content.availableFrom).getTime() > Date.now()
+			: campaign
+				? new Date(campaign.availableFrom).getTime() > Date.now()
+				: false
 	);
-	const countdownTarget = $derived(
-		campaign && showCountdown
-			? isUpcoming
-				? campaign.availableFrom
-				: campaign.availableUntil
-			: undefined
-	);
+	const countdownTarget = $derived.by(() => {
+		if (!showCountdown) return undefined;
+		if (contentCountdown) return contentCountdown;
+		if (production || !campaign) return undefined;
+		return isUpcoming ? campaign.availableFrom : campaign.availableUntil;
+	});
 </script>
 
-<section class="relative flex min-h-[85vh] items-center overflow-hidden">
-	<div
-		class="absolute inset-0 bg-cover bg-center"
-		style="background-image: url('{bgImage}')"
-		aria-hidden="true"
-	></div>
+<section class="relative flex min-h-[85vh] items-center overflow-hidden bg-zinc-950">
+	{#if bgImage}
+		<div
+			class="absolute inset-0 bg-cover bg-center"
+			style="background-image: url('{bgImage}')"
+			aria-hidden="true"
+		></div>
+	{/if}
 
 	<div class="absolute inset-0 bg-gradient-to-r from-zinc-950 via-zinc-950/85 to-zinc-950/40"></div>
 

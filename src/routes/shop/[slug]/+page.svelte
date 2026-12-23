@@ -12,25 +12,24 @@
 	import TrustBlocks from '#lib/components/marketing/TrustBlocks.svelte';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import { recentlyViewed } from '#lib/stores/recently-viewed.svelte.ts';
-	import { getAllCatalogProducts } from '#lib/data/mock/parts.ts';
+	import { getAllCatalogProducts } from '#lib/data/catalog-mock.ts';
+	import { isProductionSiteUrl } from '#lib/config/env.ts';
 
 	let { data } = $props();
 	const product = $derived(data.product);
 	const soldOut = $derived(!product.isAvailableForPurchase);
 
-	let selectedVariantId = $state('');
-	$effect(() => {
-		selectedVariantId = product.variants[0]?.id ?? '';
-	});
+	let selectedVariantId = $derived(product.variants[0]?.id ?? '');
 
-	const catalog = getAllCatalogProducts();
+	const production = isProductionSiteUrl();
+	const catalog = production ? [] : getAllCatalogProducts();
 	let recentProducts = $state<typeof catalog>([]);
 
 	onMount(() => {
 		cart.init();
 		recentlyViewed.init();
 		recentlyViewed.add(product.id);
-		if (!browser) return;
+		if (!browser || production) return;
 		recentProducts = recentlyViewed.productIds
 			.filter((id) => id !== product.id)
 			.map((id) => catalog.find((p) => p.id === id))

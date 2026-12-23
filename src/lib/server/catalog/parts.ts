@@ -76,7 +76,7 @@ export async function getPartCategoryBySlug(
 	const fromNav = findPartCategoryInTree(categories, slug);
 	if (fromNav) return fromNav;
 
-	if (!isSaleorEnabled()) {
+	if (!isSaleorEnabled() && !isProductionSiteUrl()) {
 		return mockGetPartCategoryBySlug(slug);
 	}
 
@@ -120,6 +120,7 @@ export async function getPartsByCategory(
 		return parts.filter((p) => p.category?.slug === categorySlug);
 	}
 
+	if (isProductionSiteUrl()) return [];
 	return mockGetPartsByCategory(categorySlug);
 }
 
@@ -137,9 +138,10 @@ export async function getPartBySlug(
 				{ slug, channel }
 			);
 
-			if (result.errors?.length || !result.data?.product) {
-				throw new Error(result.errors?.[0]?.message ?? 'Saleor product query failed');
+			if (result.errors?.length) {
+				throw new Error(result.errors[0]?.message ?? 'Saleor product query failed');
 			}
+			if (!result.data?.product) return null;
 
 			const product = mapProduct(result.data.product);
 			if (!isPartProduct(product)) return null;

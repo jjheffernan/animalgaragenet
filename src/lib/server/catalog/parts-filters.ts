@@ -10,6 +10,7 @@ import { config } from '#lib/config/env.ts';
 import type { Product } from '#lib/types/saleor.ts';
 import { withSaleorCatalog } from '#lib/server/catalog/fallback.ts';
 import { getPartsByCategory, getPartsProducts } from '#lib/server/catalog/parts.ts';
+import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
 
 export type { PartsFilterState };
 export { parsePartsFilters, formatPartsFilterLabel };
@@ -108,7 +109,7 @@ export async function getPartsFilterOptions(
 		const products = categorySlug
 			? await getPartsByCategory(categorySlug, locale)
 			: await getPartsProducts(locale);
-		if (products.length > 0) {
+		if (products.length > 0 || isProductionSiteUrl()) {
 			return { facets: derivePartsFacetsFromProducts(products), source: 'saleor' as const };
 		}
 		return undefined;

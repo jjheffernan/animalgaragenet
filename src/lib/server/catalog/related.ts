@@ -1,9 +1,9 @@
+import { isPartProduct } from '#lib/data/catalog-helpers.ts';
 import {
 	getCatalogProductById,
 	getProductsForBuild as getMockProductsForBuild,
-	getRelatedProducts as getMockRelatedProducts,
-	isPartProduct
-} from '#lib/data/catalog-helpers.ts';
+	getRelatedProducts as getMockRelatedProducts
+} from '#lib/data/catalog-mock.ts';
 import { config } from '#lib/config/env.ts';
 import type { BuildThread } from '#lib/types/domain.ts';
 import type { Product } from '#lib/types/saleor.ts';
@@ -51,8 +51,7 @@ export async function getRelatedCatalogProducts(
 				.filter((p) => !categorySlug || p.category?.slug === categorySlug)
 				.slice(0, count);
 
-			if (related.length > 0) return related;
-			return undefined;
+			return related;
 		},
 		() => getMockRelatedProducts(product, count)
 	);
@@ -75,9 +74,7 @@ export async function getBuildLinkedProducts(
 			const products = await Promise.all(
 				build.linkedProductIds.map((id) => findCatalogProductById(id, locale))
 			);
-			const resolved = products.filter((p): p is Product => p !== undefined);
-			if (resolved.length > 0) return resolved;
-			return undefined;
+			return products.filter((p): p is Product => p !== undefined);
 		},
 		() => getMockProductsForBuild(build)
 	);

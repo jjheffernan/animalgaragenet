@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { Video } from '#lib/types/domain.ts';
 	import type { Product } from '#lib/types/saleor.ts';
-	import { getProductPath, getProductsForVideo } from '#lib/data/catalog-helpers.ts';
+	import { getProductPath } from '#lib/data/catalog-helpers.ts';
+	import { getProductsForVideo } from '#lib/data/catalog-mock.ts';
 	import { getRelatedVideos } from '#lib/data/mock/videos.ts';
+	import { isProductionSiteUrl } from '#lib/config/env.ts';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import { videoPanel } from '#lib/stores/video-panel.svelte.ts';
 	import { resolvePath } from '#lib/utils/paths.ts';
@@ -16,8 +18,9 @@
 	let { onclose }: Props = $props();
 
 	const video = $derived(videoPanel.video);
-	const products = $derived(video ? getProductsForVideo(video) : []);
-	const related = $derived(video ? getRelatedVideos(video) : []);
+	const production = isProductionSiteUrl();
+	const products = $derived(video && !production ? getProductsForVideo(video) : []);
+	const related = $derived(video && !production ? getRelatedVideos(video) : []);
 
 	function handleBackdrop(e: MouseEvent) {
 		if (e.target === e.currentTarget) close();

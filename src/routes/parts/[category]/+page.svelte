@@ -64,7 +64,7 @@
 					class="lg:sticky lg:top-[calc(var(--site-header-height,4.5rem)+var(--parts-ribbon-height,0px))] lg:z-30 lg:max-h-[calc(100vh-var(--site-header-height,4.5rem)-var(--parts-ribbon-height,0px))] lg:overflow-y-auto lg:rounded-sm lg:border lg:border-zinc-800 lg:bg-zinc-950/95 lg:p-4 lg:backdrop-blur"
 				>
 					<h2 class="mb-4 text-xs font-bold tracking-widest text-zinc-500 uppercase">Browse</h2>
-					<PartCategoryNav activeSlug={data.category.slug} />
+					<PartCategoryNav categories={data.categories} activeSlug={data.category.slug} />
 				</div>
 			</aside>
 			<div class="lg:col-span-3">

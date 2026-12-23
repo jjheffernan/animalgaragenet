@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-	getDefaultVariantId,
-	filterShopProducts,
-	getCatalogKind,
-	getProductPath,
-	getRelatedProducts
-} from './catalog-helpers';
+import { getDefaultVariantId, getCatalogKind, getProductPath } from './catalog-helpers';
+import { filterShopProducts, getRelatedProducts } from './catalog-mock';
 import { mockParts } from './mock/parts';
 import { mockProducts } from './mock/products';
 

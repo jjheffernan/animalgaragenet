@@ -57,6 +57,7 @@ export async function getShopCollectionOptions(
 			guardMockCatalogFallback({ saleorAttemptFailed: true, error: err });
 		}
 	}
+	guardMockCatalogFallback();
 	return mockShopCollections();
 }
 
@@ -81,6 +82,7 @@ export async function getShopProductsByCollection(
 		}
 	}
 
+	guardMockCatalogFallback();
 	const collection = mockCollections.find((c) => c.slug === collectionSlug);
 	return collection?.products ?? [];
 }

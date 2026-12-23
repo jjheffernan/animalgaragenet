@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { getProductsForBuild } from '#lib/data/catalog-helpers.ts';
+import { getBuildLinkedProducts } from '#lib/server/catalog/related.ts';
 import { getPublicBuildBySlug } from '#lib/server/builds/public.ts';
 import type { PageServerLoad } from './$types';
 
@@ -9,6 +9,6 @@ export const load: PageServerLoad = async ({ params }) => {
 
 	return {
 		build,
-		products: getProductsForBuild(build)
+		products: await getBuildLinkedProducts(build)
 	};
 };

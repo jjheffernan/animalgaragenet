@@ -3,6 +3,9 @@ import { searchBuilds } from '#lib/data/mock/builds.ts';
 import { searchGuides } from '#lib/data/mock/guides.ts';
 import { searchParts } from '#lib/data/mock/parts.ts';
 import { searchProducts } from '#lib/data/mock/products.ts';
+import { listPublicBuilds } from '#lib/server/builds/public.ts';
+import { listGuides } from '#lib/server/ghost/posts.ts';
+import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import { config } from '#lib/config/env.ts';
 import type { BuildThread, Guide } from '#lib/types/domain.ts';
 import type { Product } from '#lib/types/saleor.ts';
@@ -61,10 +64,28 @@ export async function searchCatalog(
 		() => ({ products: searchProducts(q), parts: searchParts(q) })
 	);
 
+	const needle = q.toLowerCase();
+	const builds = mocksAllowed()
+		? searchBuilds(q)
+		: (await listPublicBuilds()).filter(
+				(b) =>
+					b.title.toLowerCase().includes(needle) ||
+					b.make.toLowerCase().includes(needle) ||
+					b.model.toLowerCase().includes(needle)
+			);
+	const guides = mocksAllowed()
+		? searchGuides(q)
+		: (await listGuides()).filter(
+				(g) =>
+					g.title.toLowerCase().includes(needle) ||
+					g.excerpt.toLowerCase().includes(needle) ||
+					g.category.toLowerCase().includes(needle)
+			);
+
 	return {
 		products,
 		parts,
-		builds: searchBuilds(q),
-		guides: searchGuides(q)
+		builds,
+		guides
 	};
 }

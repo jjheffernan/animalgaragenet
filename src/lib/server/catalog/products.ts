@@ -1,7 +1,7 @@
 import {
 	filterShopProducts,
 	getDealProducts as getMockDealProducts
-} from '#lib/data/catalog-helpers.ts';
+} from '#lib/data/catalog-mock.ts';
 import {
 	filterProductsByShopSlug,
 	filterSlugToShopCategory
@@ -22,6 +22,7 @@ import {
 	type SaleorTaxedMoney
 } from '#lib/server/saleor/mappers.ts';
 import { withSaleorCatalog } from '#lib/server/catalog/fallback.ts';
+import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
 import { PRODUCTS_QUERY, PRODUCT_BY_SLUG_QUERY } from '#lib/server/saleor/queries.ts';
 
 /** Extended list query — metadata + full price range for gift cards / deals. */
@@ -162,11 +163,11 @@ export async function getShopProductBySlug(
 				{ slug, channel }
 			);
 
-			if (result.errors?.length || !result.data?.product) {
-				throw new Error(result.errors?.[0]?.message ?? 'Saleor product query failed');
+			if (result.errors?.length) {
+				throw new Error(result.errors[0]?.message ?? 'Saleor product query failed');
 			}
 
-			return mapProduct(result.data.product);
+			return result.data?.product ? mapProduct(result.data.product) : null;
 		},
 		// @saleor-migration: intentional — mock fallback; see docs/commerce/saleor.md#quick-migration
 		() => getProductBySlug(slug) ?? null
@@ -202,7 +203,7 @@ export async function getDealProducts(locale: string = config.defaultLocale): Pr
 		async () => {
 			const nodes = await fetchSaleorCatalogNodes(locale);
 			const products = nodes.filter(isDealNode).map(mapCatalogNode);
-			if (products.length > 0) return products;
+			if (products.length > 0 || isProductionSiteUrl()) return products;
 		},
 		() => getMockDealProducts()
 	);

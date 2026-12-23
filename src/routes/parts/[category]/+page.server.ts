@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { paginateFromUrl, parseListView } from '#lib/pagination.ts';
 import { loadPartsCatalog } from '#lib/server/catalog/parts-filters.ts';
-import { getPartCategoryBySlug } from '#lib/server/catalog/parts.ts';
+import { getPartCategoriesForNav, getPartCategoryBySlug } from '#lib/server/catalog/parts.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
@@ -19,6 +19,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 
 	return {
 		category,
+		categories: await getPartCategoriesForNav(),
 		products: items,
 		pagination,
 		filters,

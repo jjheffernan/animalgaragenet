@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { PartCategory } from '#lib/types/domain.ts';
-	import { mockPartCategories } from '#lib/data/mock/part-categories.ts';
 
 	interface Props {
 		categories?: PartCategory[];
@@ -10,7 +9,7 @@
 		class?: string;
 	}
 
-	let { categories = mockPartCategories, activeSlug, class: className = '' }: Props = $props();
+	let { categories = [], activeSlug, class: className = '' }: Props = $props();
 
 	const currentSlug = $derived(activeSlug ?? page.params.category ?? '');
 </script>

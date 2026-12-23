@@ -1,5 +1,10 @@
 import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
 
+/** Mock catalog/CMS fallbacks are for local/dev only. */
+export function mocksAllowed(): boolean {
+	return !isProductionSiteUrl();
+}
+
 export interface ProductionMockFallbackOptions {
 	attemptFailed?: boolean;
 	error?: unknown;

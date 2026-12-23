@@ -1,7 +1,7 @@
 import { LOCAL_DEV_AUTH, DEV_ADMIN } from '$app/env/private';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { config } from '#lib/config/env.ts';
+import { isProductionSiteUrl as isProductionSiteUrlFromConfig } from '#lib/config/env.ts';
 import { createAdminClient } from '#lib/server/supabase/admin.ts';
 import { findUserByEmail } from '#lib/server/supabase/admin-users.ts';
 import {
@@ -24,11 +24,7 @@ export function isProductionHostname(hostname: string): boolean {
 }
 
 export function isProductionSiteUrl(): boolean {
-	try {
-		return isProductionHostname(new URL(config.siteUrl).hostname);
-	} catch {
-		return false;
-	}
+	return isProductionSiteUrlFromConfig();
 }
 
 function isLocalHostname(hostname: string): boolean {

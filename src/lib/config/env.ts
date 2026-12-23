@@ -28,3 +28,18 @@ export const config = {
 	defaultLocale: PUBLIC_DEFAULT_LOCALE || 'en-US',
 	defaultCurrency: PUBLIC_DEFAULT_CURRENCY || 'USD'
 } as const;
+
+/** True when PUBLIC_SITE_URL is the live site or a Netlify deploy host. */
+export function isProductionSiteUrl(): boolean {
+	try {
+		const host = new URL(config.siteUrl).hostname;
+		return (
+			host === 'animalgarage.net' ||
+			host.endsWith('.animalgarage.net') ||
+			host === 'netlify.app' ||
+			host.endsWith('.netlify.app')
+		);
+	} catch {
+		return false;
+	}
+}

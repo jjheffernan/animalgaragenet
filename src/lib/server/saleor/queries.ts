@@ -5,6 +5,13 @@ const PRODUCT_METADATA_FIELDS = `
             values { name slug plainText }
           }`;
 
+/**
+ * Saleor `Product.variants` is a plain `[ProductVariant!]!` list.
+ * Do not pass connection args such as `first` — that 500s catalog pages with:
+ * `Unknown argument "first" on field "variants" of type "Product"`.
+ * The replacement connection field is `productVariants`.
+ */
+
 export const PRODUCTS_QUERY = `
   query Products($channel: String!, $first: Int!) {
     products(channel: $channel, first: $first) {

@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
 	DEFAULT_PAYMENT_GATEWAY_ID,
-	getCheckoutId,
+	bindCheckoutToSession,
 	getCheckoutShipping,
 	initializePaymentGateway,
 	initializeTransaction,
@@ -19,11 +19,11 @@ interface InitializeBody {
 }
 
 /** Initialize payment gateway config and optionally start a transaction. */
-export const POST: RequestHandler = async ({ request, cookies }) => {
+export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 	const disabled = requireSaleorPaymentEnabled();
 	if (disabled) return disabled;
 
-	const checkoutId = getCheckoutId(cookies);
+	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
 		return json({ error: 'No active checkout', code: 'NO_CHECKOUT' }, { status: 400 });
 	}

@@ -14,7 +14,7 @@ vi.mock('#lib/server/saleor/checkout.ts', async () => {
 	);
 	return {
 		...actual,
-		getCheckoutId: vi.fn(),
+		bindCheckoutToSession: vi.fn(),
 		getTransactionId: vi.fn(),
 		getCheckoutShipping: vi.fn(),
 		initializePaymentGateway: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('#lib/server/saleor/checkout.ts', async () => {
 });
 
 import {
-	getCheckoutId,
+	bindCheckoutToSession,
 	getCheckoutShipping,
 	getTransactionId,
 	initializePaymentGateway,
@@ -47,12 +47,14 @@ describe('checkout payment isolation', () => {
 	});
 
 	it('does not process a transaction id that is not bound to the session cookie', async () => {
+		vi.mocked(bindCheckoutToSession).mockResolvedValue('chk-1');
 		vi.mocked(getTransactionId).mockReturnValue('tx-owner');
 		const response = await processPayment({
 			request: jsonRequest('http://localhost/checkout/payment/process', {
 				transactionId: 'tx-victim'
 			}),
-			cookies: {}
+			cookies: {},
+			locals: { session: null }
 		} as unknown as ProcessEvent);
 
 		expect(response.status).toBe(403);
@@ -60,7 +62,7 @@ describe('checkout payment isolation', () => {
 	});
 
 	it('charges the server checkout total rather than a client-supplied amount', async () => {
-		vi.mocked(getCheckoutId).mockReturnValue('chk-1');
+		vi.mocked(bindCheckoutToSession).mockResolvedValue('chk-1');
 		vi.mocked(getCheckoutShipping).mockResolvedValue({
 			checkout: {
 				id: 'chk-1',
@@ -104,7 +106,8 @@ describe('checkout payment isolation', () => {
 				amount: 0.01,
 				startTransaction: true
 			}),
-			cookies: {}
+			cookies: {},
+			locals: { session: null }
 		} as unknown as InitializeEvent);
 
 		expect(response.status).toBe(200);

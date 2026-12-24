@@ -127,6 +127,26 @@ export const CHECKOUT_LINES_DELETE = `
   }
 `;
 
+/** Read checkout email/user for session ownership checks. */
+export const CHECKOUT_GET_OWNER = `
+  query CheckoutOwner($id: ID!) {
+    checkout(id: $id) {
+      id
+      email
+    }
+  }
+`;
+
+/** Associate a checkout with the signed-in customer's email. */
+export const CHECKOUT_EMAIL_UPDATE = `
+  mutation CheckoutEmailUpdate($id: ID!, $email: String!) {
+    checkoutEmailUpdate(id: $id, email: $email) {
+      checkout { id email }
+      errors { field message code }
+    }
+  }
+`;
+
 /** Read checkout lines for cart display. */
 export const CHECKOUT_GET = `
   query Checkout($id: ID!) {

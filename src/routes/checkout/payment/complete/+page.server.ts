@@ -2,10 +2,10 @@ import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
 import {
+	bindCheckoutToSession,
 	clearCheckoutId,
 	clearTransactionId,
 	completeCheckout,
-	getCheckoutId,
 	getTransactionId,
 	processTransaction,
 	stripeReturnDataFromUrl
@@ -15,7 +15,7 @@ export type PaymentCompleteStatus =
 	'disabled' | 'no_transaction' | 'no_checkout' | 'process_failed' | 'complete_failed' | 'success';
 
 /** Stripe 3DS / redirect return — server runs transactionProcess then checkoutComplete. */
-export const load: PageServerLoad = async ({ cookies, url }) => {
+export const load: PageServerLoad = async ({ cookies, url, locals }) => {
 	if (!isSaleorEnabled()) {
 		return { status: 'disabled' as const };
 	}
@@ -33,7 +33,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 		return { status: 'process_failed' as const, error: processResult.error };
 	}
 
-	const checkoutId = getCheckoutId(cookies);
+	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
 		return { status: 'no_checkout' as const };
 	}

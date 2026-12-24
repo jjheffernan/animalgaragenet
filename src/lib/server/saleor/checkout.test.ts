@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	CHECKOUT_COOKIE,
+	CHECKOUT_OWNER_COOKIE,
+	GUEST_CHECKOUT_OWNER,
+	TRANSACTION_COOKIE,
 	addCheckoutLine,
+	bindCheckoutToSession,
 	clearCheckoutId,
 	completeCheckout,
 	createCheckout,
 	getCheckoutId,
 	getCheckoutLines,
+	getCheckoutOwner,
 	getCheckoutShipping,
+	getTransactionId,
 	initializePaymentGateway,
 	initializeTransaction,
 	isPaymentAppConfigured,
@@ -16,9 +22,13 @@ import {
 	PAYMENT_GATEWAY_UNAVAILABLE_CODE,
 	processTransaction,
 	setCheckoutId,
+	setCheckoutOwner,
+	setTransactionId,
 	checkoutCookieOptions,
 	resolveBoundTransactionId,
 	stripeReturnDataFromUrl,
+	syncCheckoutSessionCookies,
+	updateCheckoutEmail,
 	updateDeliveryMethod,
 	updateShippingAddress
 } from './checkout';
@@ -179,6 +189,156 @@ describe('resolveBoundTransactionId', () => {
 	});
 });
 
+const userA = { id: 'user-a', email: 'a@example.com' };
+const userB = { id: 'user-b', email: 'b@example.com' };
+
+describe('syncCheckoutSessionCookies', () => {
+	it('keeps a guest checkout on a guest session', () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'chk-guest');
+		setCheckoutOwner(cookies as never, null);
+
+		syncCheckoutSessionCookies(cookies as never, null);
+
+		expect(getCheckoutId(cookies as never)).toBe('chk-guest');
+		expect(getCheckoutOwner(cookies as never)).toBe(GUEST_CHECKOUT_OWNER);
+	});
+
+	it('claims a guest checkout when a user signs in', () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'chk-guest');
+		setCheckoutOwner(cookies as never, null);
+
+		syncCheckoutSessionCookies(cookies as never, userA);
+
+		expect(getCheckoutId(cookies as never)).toBe('chk-guest');
+		expect(getCheckoutOwner(cookies as never)).toBe(userA.id);
+	});
+
+	it('clears checkout and transaction cookies on logout', () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'chk-a');
+		setCheckoutOwner(cookies as never, userA);
+		setTransactionId(cookies as never, 'tx-a');
+
+		syncCheckoutSessionCookies(cookies as never, null);
+
+		expect(getCheckoutId(cookies as never)).toBeUndefined();
+		expect(getCheckoutOwner(cookies as never)).toBeUndefined();
+		expect(getTransactionId(cookies as never)).toBeUndefined();
+		expect(cookies.get(CHECKOUT_COOKIE)).toBeUndefined();
+		expect(cookies.get(TRANSACTION_COOKIE)).toBeUndefined();
+	});
+
+	it('clears user A checkout when user B signs in', () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'chk-a');
+		setCheckoutOwner(cookies as never, userA);
+		setTransactionId(cookies as never, 'tx-a');
+
+		syncCheckoutSessionCookies(cookies as never, userB);
+
+		expect(getCheckoutId(cookies as never)).toBeUndefined();
+		expect(getTransactionId(cookies as never)).toBeUndefined();
+		expect(cookies.get(CHECKOUT_OWNER_COOKIE)).toBeUndefined();
+	});
+});
+
+describe('bindCheckoutToSession', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.mocked(isSaleorEnabled).mockReturnValue(true);
+	});
+
+	it('lets a guest keep a cookie checkout without writing email', async () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'chk-guest');
+		setCheckoutOwner(cookies as never, null);
+		vi.mocked(saleorFetch).mockResolvedValue({
+			data: { checkout: { id: 'chk-guest', email: null } }
+		});
+
+		expect(await bindCheckoutToSession(cookies as never, null)).toBe('chk-guest');
+		expect(saleorFetch).toHaveBeenCalledWith(expect.stringContaining('CheckoutOwner'), {
+			id: 'chk-guest'
+		});
+		expect(saleorFetch).not.toHaveBeenCalledWith(
+			expect.stringContaining('CheckoutEmailUpdate'),
+			expect.anything()
+		);
+	});
+
+	it('clears a stale guest checkout cookie when Saleor returns null', async () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'chk-expired');
+		setCheckoutOwner(cookies as never, null);
+		setTransactionId(cookies as never, 'tx-expired');
+		vi.mocked(saleorFetch).mockResolvedValue({
+			data: { checkout: null }
+		});
+
+		expect(await bindCheckoutToSession(cookies as never, null)).toBeUndefined();
+		expect(getCheckoutId(cookies as never)).toBeUndefined();
+		expect(getTransactionId(cookies as never)).toBeUndefined();
+	});
+
+	it('attaches the signed-in email when the checkout has none', async () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'checkout-1');
+		vi.mocked(saleorFetch).mockImplementation(async (query: string) => {
+			if (query.includes('CheckoutOwner')) {
+				return { data: { checkout: { id: 'checkout-1', email: null } } };
+			}
+			return {
+				data: {
+					checkoutEmailUpdate: {
+						checkout: { id: 'checkout-1', email: userA.email },
+						errors: []
+					}
+				}
+			};
+		});
+
+		expect(await bindCheckoutToSession(cookies as never, userA)).toBe('checkout-1');
+		expect(getCheckoutOwner(cookies as never)).toBe(userA.id);
+		expect(saleorFetch).toHaveBeenCalledWith(expect.stringContaining('CheckoutEmailUpdate'), {
+			id: 'checkout-1',
+			email: userA.email
+		});
+	});
+
+	it('refuses a signed-in user operating another email checkout and clears cookies', async () => {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'checkout-1');
+		setCheckoutOwner(cookies as never, userB);
+		setTransactionId(cookies as never, 'tx-a');
+		vi.mocked(saleorFetch).mockResolvedValue({
+			data: { checkout: { id: 'checkout-1', email: userA.email } }
+		});
+
+		expect(await bindCheckoutToSession(cookies as never, userB)).toBeUndefined();
+		expect(getCheckoutId(cookies as never)).toBeUndefined();
+		expect(getTransactionId(cookies as never)).toBeUndefined();
+	});
+});
+
+describe('updateCheckoutEmail', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.mocked(isSaleorEnabled).mockReturnValue(true);
+	});
+
+	it('returns true when Saleor accepts the email', async () => {
+		vi.mocked(saleorFetch).mockResolvedValue({
+			data: {
+				checkoutEmailUpdate: { checkout: { id: 'checkout-1', email: userA.email }, errors: [] }
+			}
+		});
+
+		expect(await updateCheckoutEmail('checkout-1', userA.email)).toBe(true);
+	});
+});
+
 describe('createCheckout', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -198,6 +358,17 @@ describe('createCheckout', () => {
 		});
 
 		expect(await createCheckout('us')).toBe('checkout-1');
+	});
+
+	it('writes the signed-in email onto a new checkout', async () => {
+		vi.mocked(saleorFetch).mockResolvedValue({
+			data: { checkoutCreate: { checkout: saleorCheckoutFixture, errors: [] } }
+		});
+
+		expect(await createCheckout('us', 'a@example.com')).toBe('checkout-1');
+		expect(saleorFetch).toHaveBeenCalledWith(expect.stringContaining('CheckoutCreate'), {
+			input: { channel: 'us', lines: [], email: 'a@example.com' }
+		});
 	});
 
 	it('returns null when Saleor reports errors', async () => {

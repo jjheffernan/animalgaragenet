@@ -7,8 +7,9 @@ vi.mock('#lib/server/saleor/client.ts', () => ({
 }));
 
 vi.mock('#lib/server/saleor/checkout.ts', () => ({
-	getCheckoutId: vi.fn(),
+	bindCheckoutToSession: vi.fn(),
 	setCheckoutId: vi.fn(),
+	setCheckoutOwner: vi.fn(),
 	createCheckout: vi.fn(),
 	addCheckoutLine: vi.fn()
 }));
@@ -20,9 +21,10 @@ vi.mock('#lib/server/saleor/channels.ts', () => ({
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
 import {
 	addCheckoutLine,
+	bindCheckoutToSession,
 	createCheckout,
-	getCheckoutId,
-	setCheckoutId
+	setCheckoutId,
+	setCheckoutOwner
 } from '#lib/server/saleor/checkout.ts';
 
 function checkoutEvent(body: unknown, locale = 'en-US'): RequestEvent {
@@ -38,7 +40,12 @@ function checkoutEvent(body: unknown, locale = 'en-US'): RequestEvent {
 		getAll: vi.fn(() => []),
 		serialize: vi.fn()
 	};
-	return { request, cookies, url: new URL(request.url) } as unknown as RequestEvent;
+	return {
+		request,
+		cookies,
+		url: new URL(request.url),
+		locals: { session: null }
+	} as unknown as RequestEvent;
 }
 
 describe('POST /cart/checkout', () => {
@@ -62,7 +69,7 @@ describe('POST /cart/checkout', () => {
 
 	it('creates checkout and adds a line on success', async () => {
 		vi.mocked(isSaleorEnabled).mockReturnValue(true);
-		vi.mocked(getCheckoutId).mockReturnValue(undefined);
+		vi.mocked(bindCheckoutToSession).mockResolvedValue(undefined);
 		vi.mocked(createCheckout).mockResolvedValue('checkout-new');
 		vi.mocked(addCheckoutLine).mockResolvedValue({
 			id: 'checkout-new',
@@ -74,15 +81,16 @@ describe('POST /cart/checkout', () => {
 		const payload = await response.json();
 
 		expect(response.status).toBe(200);
-		expect(createCheckout).toHaveBeenCalledWith('us');
+		expect(createCheckout).toHaveBeenCalledWith('us', undefined);
 		expect(addCheckoutLine).toHaveBeenCalledWith('checkout-new', 'variant-1', 2);
 		expect(setCheckoutId).toHaveBeenCalled();
+		expect(setCheckoutOwner).toHaveBeenCalled();
 		expect(payload.checkout.id).toBe('checkout-new');
 	});
 
 	it('reuses existing checkout cookie when present', async () => {
 		vi.mocked(isSaleorEnabled).mockReturnValue(true);
-		vi.mocked(getCheckoutId).mockReturnValue('checkout-existing');
+		vi.mocked(bindCheckoutToSession).mockResolvedValue('checkout-existing');
 		vi.mocked(addCheckoutLine).mockResolvedValue({
 			id: 'checkout-existing',
 			lines: [],
@@ -97,7 +105,7 @@ describe('POST /cart/checkout', () => {
 
 	it('returns 502 when checkout creation fails', async () => {
 		vi.mocked(isSaleorEnabled).mockReturnValue(true);
-		vi.mocked(getCheckoutId).mockReturnValue(undefined);
+		vi.mocked(bindCheckoutToSession).mockResolvedValue(undefined);
 		vi.mocked(createCheckout).mockResolvedValue(null);
 
 		const response = await POST(checkoutEvent({ variantId: 'variant-1' }));

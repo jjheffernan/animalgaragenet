@@ -1,4 +1,5 @@
 import type { Cookies } from '@sveltejs/kit';
+import type { CheckoutActor } from '#lib/server/saleor/checkout.ts';
 import { findMockPromoCode, normalizePromoCode } from '#lib/data/mock/promo-codes.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { LIMITS } from '#lib/server/validation/limits.ts';
@@ -8,11 +9,12 @@ import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
 import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 import {
 	applyPromoCode,
+	bindCheckoutToSession,
 	ensureCheckout,
-	getCheckoutId,
 	getCheckoutLines,
 	removePromoCode,
-	setCheckoutId
+	setCheckoutId,
+	setCheckoutOwner
 } from '#lib/server/saleor/checkout.ts';
 
 export const MOCK_PROMO_COOKIE = 'ag-mock-promo';
@@ -58,7 +60,8 @@ export async function redeemCode(
 	cookies: Cookies,
 	rawCode: string,
 	locale = 'en-US',
-	clientKey?: string
+	clientKey?: string,
+	session: CheckoutActor = null
 ): Promise<PromoRedeemResult> {
 	if (clientKey) {
 		const rate = checkRateLimit(`promo:${clientKey}`, PROMO_RATE_LIMIT, PROMO_RATE_WINDOW_MS);
@@ -74,7 +77,7 @@ export async function redeemCode(
 
 	if (isSaleorEnabled()) {
 		const channel = await resolveChannelForLocale(locale);
-		const ensured = await ensureCheckout(cookies, channel);
+		const ensured = await ensureCheckout(cookies, channel, session);
 		if ('error' in ensured) {
 			return { ok: false, message: ensured.error };
 		}
@@ -85,7 +88,8 @@ export async function redeemCode(
 			return { ok: false, message: result.error };
 		}
 
-		setCheckoutId(cookies, result.checkout.id);
+		if (result.checkout.id) setCheckoutId(cookies, result.checkout.id);
+		setCheckoutOwner(cookies, session);
 		return {
 			ok: true,
 			message: result.checkout.discountName
@@ -121,12 +125,13 @@ export async function redeemCode(
 export async function clearCode(
 	cookies: Cookies,
 	rawCode: string,
-	_locale = 'en-US'
+	_locale = 'en-US',
+	session: CheckoutActor = null
 ): Promise<PromoRedeemResult> {
 	const code = normalizePromoCode(rawCode);
 
 	if (isSaleorEnabled()) {
-		const checkoutId = getCheckoutId(cookies);
+		const checkoutId = await bindCheckoutToSession(cookies, session);
 		if (!checkoutId || !code) {
 			return { ok: false, message: 'No code to remove.' };
 		}
@@ -137,7 +142,8 @@ export async function clearCode(
 			return { ok: false, message: result.error };
 		}
 
-		setCheckoutId(cookies, result.checkout.id);
+		if (result.checkout.id) setCheckoutId(cookies, result.checkout.id);
+		setCheckoutOwner(cookies, session);
 		return {
 			ok: true,
 			message: 'Code removed.',
@@ -149,14 +155,17 @@ export async function clearCode(
 	return { ok: true, message: 'Code removed.', mockPromo: null };
 }
 
-export async function getPromoStatus(cookies: Cookies): Promise<{
+export async function getPromoStatus(
+	cookies: Cookies,
+	session: CheckoutActor = null
+): Promise<{
 	saleorEnabled: boolean;
 	checkout: CheckoutDisplay | null;
 	mockPromo: MockPromoState | null;
 }> {
 	const saleorEnabled = isSaleorEnabled();
 	if (saleorEnabled) {
-		const checkoutId = getCheckoutId(cookies);
+		const checkoutId = await bindCheckoutToSession(cookies, session);
 		const checkout = checkoutId ? await getCheckoutLines(checkoutId) : null;
 		return { saleorEnabled, checkout, mockPromo: null };
 	}

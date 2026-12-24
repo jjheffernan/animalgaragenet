@@ -1,19 +1,19 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
+	bindCheckoutToSession,
 	clearCheckoutId,
 	clearTransactionId,
-	completeCheckout,
-	getCheckoutId
+	completeCheckout
 } from '#lib/server/saleor/checkout.ts';
 import { requireSaleorPaymentEnabled } from '#lib/server/saleor/checkout-route-helpers.ts';
 
 /** Complete checkout after payment — creates Saleor order and clears session cookies. */
-export const POST: RequestHandler = async ({ cookies }) => {
+export const POST: RequestHandler = async ({ cookies, locals }) => {
 	const disabled = requireSaleorPaymentEnabled();
 	if (disabled) return disabled;
 
-	const checkoutId = getCheckoutId(cookies);
+	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
 		return json({ error: 'No active checkout', code: 'NO_CHECKOUT' }, { status: 400 });
 	}

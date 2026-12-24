@@ -13,7 +13,9 @@ import {
 	CHECKOUT_COMPLETE,
 	CHECKOUT_CREATE,
 	CHECKOUT_DELIVERY_METHOD_UPDATE,
+	CHECKOUT_EMAIL_UPDATE,
 	CHECKOUT_GET,
+	CHECKOUT_GET_OWNER,
 	CHECKOUT_GET_SHIPPING,
 	CHECKOUT_LINES_ADD,
 	CHECKOUT_LINES_DELETE,
@@ -25,9 +27,14 @@ import {
 	TRANSACTION_PROCESS
 } from '#lib/server/saleor/checkout-queries.ts';
 import { config } from '#lib/config/env.ts';
+import type { SessionUser } from '#lib/server/supabase/auth.ts';
 
 export const CHECKOUT_COOKIE = 'ag-checkout-id';
+export const CHECKOUT_OWNER_COOKIE = 'ag-checkout-owner';
 export const TRANSACTION_COOKIE = 'ag-transaction-id';
+export const GUEST_CHECKOUT_OWNER = 'guest';
+
+export type CheckoutActor = Pick<SessionUser, 'id' | 'email'> | null;
 
 /** Default Saleor Stripe Payment App manifest id. */
 export const DEFAULT_PAYMENT_GATEWAY_ID = 'saleor.app.payment.stripe';
@@ -187,6 +194,18 @@ export function getCheckoutId(cookies: Cookies): string | undefined {
 	return cookies.get(CHECKOUT_COOKIE);
 }
 
+export function getCheckoutOwner(cookies: Cookies): string | undefined {
+	return cookies.get(CHECKOUT_OWNER_COOKIE);
+}
+
+export function checkoutOwnerValue(session: CheckoutActor): string {
+	return session?.id ?? GUEST_CHECKOUT_OWNER;
+}
+
+function normalizeEmail(email: string | null | undefined): string {
+	return (email ?? '').trim().toLowerCase();
+}
+
 /** Cookie flags for Saleor capability tokens (checkout + payment transaction). */
 export function checkoutCookieOptions(maxAge: number): {
 	path: '/';
@@ -208,8 +227,56 @@ export function setCheckoutId(cookies: Cookies, id: string): void {
 	cookies.set(CHECKOUT_COOKIE, id, checkoutCookieOptions(60 * 60 * 24 * 30));
 }
 
+export function setCheckoutOwner(cookies: Cookies, session: CheckoutActor): void {
+	cookies.set(
+		CHECKOUT_OWNER_COOKIE,
+		checkoutOwnerValue(session),
+		checkoutCookieOptions(60 * 60 * 24 * 30)
+	);
+}
+
+export function clearCheckoutOwner(cookies: Cookies): void {
+	cookies.delete(CHECKOUT_OWNER_COOKIE, { path: '/' });
+}
+
 export function clearCheckoutId(cookies: Cookies): void {
 	cookies.delete(CHECKOUT_COOKIE, { path: '/' });
+	clearCheckoutOwner(cookies);
+}
+
+/** Drop checkout, owner, and payment-transaction cookies together. */
+export function clearCheckoutSession(cookies: Cookies): void {
+	clearCheckoutId(cookies);
+	clearTransactionId(cookies);
+}
+
+/**
+ * Cookie-level isolation. Guest carts stay cookie-based; a signed-in owner
+ * cannot be inherited after logout or a different login.
+ */
+export function syncCheckoutSessionCookies(cookies: Cookies, session: CheckoutActor): void {
+	const checkoutId = getCheckoutId(cookies);
+	if (!checkoutId) {
+		if (getCheckoutOwner(cookies)) clearCheckoutOwner(cookies);
+		return;
+	}
+
+	const owner = getCheckoutOwner(cookies);
+	const current = checkoutOwnerValue(session);
+
+	if (!owner) {
+		if (!session) setCheckoutOwner(cookies, null);
+		return;
+	}
+
+	if (owner === current) return;
+
+	if (owner === GUEST_CHECKOUT_OWNER && session) {
+		setCheckoutOwner(cookies, session);
+		return;
+	}
+
+	clearCheckoutSession(cookies);
 }
 
 export function getTransactionId(cookies: Cookies): string | undefined {
@@ -269,16 +336,26 @@ export function stripeReturnDataFromUrl(searchParams: {
 }
 
 /** Create an empty Saleor checkout. Returns checkout ID, or null when Saleor is disabled. */
-export async function createCheckout(channel?: string): Promise<string | null> {
+export async function createCheckout(
+	channel?: string,
+	email?: string | null
+): Promise<string | null> {
 	if (!isSaleorEnabled()) return null;
 
 	const resolvedChannel = channel ?? (await resolveChannelForLocale(config.defaultLocale));
+	const trimmedEmail = email?.trim();
+	const input: { channel: string; lines: []; email?: string } = {
+		channel: resolvedChannel,
+		lines: []
+	};
+	if (trimmedEmail) input.email = trimmedEmail;
+
 	const result = await saleorFetch<{
 		checkoutCreate: {
 			checkout: SaleorCheckoutNode | null;
 			errors: Array<{ message: string }>;
 		};
-	}>(CHECKOUT_CREATE, { input: { channel: resolvedChannel, lines: [] } });
+	}>(CHECKOUT_CREATE, { input });
 
 	if (result.errors?.length || result.data?.checkoutCreate.errors?.length) {
 		return null;
@@ -585,15 +662,114 @@ export async function getCheckoutLines(checkoutId: string): Promise<CheckoutDisp
 }
 
 /** Ensure a Saleor checkout exists for promo / redeem flows. */
+export type CheckoutOwnershipLookup =
+	{ status: 'ok'; email: string | null } | { status: 'missing' } | { status: 'error' };
+
+/** Fetch Saleor checkout email for ownership checks. */
+export async function getCheckoutOwnership(checkoutId: string): Promise<CheckoutOwnershipLookup> {
+	if (!isSaleorEnabled()) return { status: 'error' };
+
+	const result = await saleorFetch<{
+		checkout: {
+			id: string;
+			email?: string | null;
+		} | null;
+	}>(CHECKOUT_GET_OWNER, { id: checkoutId });
+
+	if (result.errors?.length) return { status: 'error' };
+	if (!result.data?.checkout) return { status: 'missing' };
+
+	return {
+		status: 'ok',
+		email: result.data.checkout.email ?? null
+	};
+}
+
+/** Write the signed-in user's email onto the Saleor checkout. */
+export async function updateCheckoutEmail(checkoutId: string, email: string): Promise<boolean> {
+	if (!isSaleorEnabled()) return false;
+
+	const trimmed = email.trim();
+	if (!trimmed) return false;
+
+	const result = await saleorFetch<{
+		checkoutEmailUpdate: {
+			checkout: { id: string; email?: string | null } | null;
+			errors: Array<{ message: string }>;
+		};
+	}>(CHECKOUT_EMAIL_UPDATE, { id: checkoutId, email: trimmed });
+
+	if (result.errors?.length || result.data?.checkoutEmailUpdate.errors?.length) {
+		return false;
+	}
+
+	return Boolean(result.data?.checkoutEmailUpdate.checkout?.id);
+}
+
+function checkoutBelongsToOtherUser(
+	ownership: Extract<CheckoutOwnershipLookup, { status: 'ok' }>,
+	sessionEmail: string
+): boolean {
+	if (!sessionEmail) {
+		return Boolean(normalizeEmail(ownership.email));
+	}
+	const checkoutEmail = normalizeEmail(ownership.email);
+	return Boolean(checkoutEmail && checkoutEmail !== sessionEmail);
+}
+
+/**
+ * Resolve the checkout this session may operate.
+ * Signed-in users cannot keep a checkout owned by another email/user.
+ */
+export async function bindCheckoutToSession(
+	cookies: Cookies,
+	session: CheckoutActor
+): Promise<string | undefined> {
+	syncCheckoutSessionCookies(cookies, session);
+	const checkoutId = getCheckoutId(cookies);
+	if (!checkoutId) return undefined;
+
+	if (!isSaleorEnabled()) {
+		if (session) setCheckoutOwner(cookies, session);
+		return checkoutId;
+	}
+
+	const ownership = await getCheckoutOwnership(checkoutId);
+	if (ownership.status === 'error') return undefined;
+	if (ownership.status === 'missing') {
+		clearCheckoutSession(cookies);
+		return undefined;
+	}
+
+	if (!session) return checkoutId;
+
+	const sessionEmail = normalizeEmail(session.email);
+	if (checkoutBelongsToOtherUser(ownership, sessionEmail)) {
+		clearCheckoutSession(cookies);
+		return undefined;
+	}
+
+	if (sessionEmail && !normalizeEmail(ownership.email)) {
+		const attached = await updateCheckoutEmail(checkoutId, session.email);
+		if (!attached) return undefined;
+	}
+
+	setCheckoutOwner(cookies, session);
+	return checkoutId;
+}
+
+/** Ensure a Saleor checkout exists for promo / redeem flows. */
 export async function ensureCheckout(
 	cookies: Cookies,
-	channel?: string
+	channel?: string,
+	session: CheckoutActor = null
 ): Promise<{ checkoutId: string } | { error: string }> {
-	let checkoutId = getCheckoutId(cookies);
+	let checkoutId = await bindCheckoutToSession(cookies, session);
 	if (!checkoutId) {
-		checkoutId = (await createCheckout(channel)) ?? undefined;
+		checkoutId = (await createCheckout(channel, session?.email)) ?? undefined;
 		if (!checkoutId) return { error: 'Could not start checkout.' };
 		setCheckoutId(cookies, checkoutId);
+		setCheckoutOwner(cookies, session);
 	}
 	return { checkoutId };
 }

@@ -2,13 +2,13 @@ import { config } from '#lib/config/env.ts';
 import type { PageServerLoad } from './$types';
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
 import {
-	getCheckoutId,
+	bindCheckoutToSession,
 	getCheckoutShipping,
 	PAYMENT_APP_OPS_HINT
 } from '#lib/server/saleor/checkout.ts';
 import { getFreeShippingProgress } from '#lib/server/saleor/shipping-promo.ts';
 
-export const load: PageServerLoad = async ({ cookies, url }) => {
+export const load: PageServerLoad = async ({ cookies, url, locals }) => {
 	const saleorEnabled = isSaleorEnabled();
 	const locale = url.searchParams.get('locale') ?? config.defaultLocale;
 
@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 		};
 	}
 
-	const checkoutId = getCheckoutId(cookies);
+	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
 		return {
 			saleorEnabled,

@@ -1,7 +1,7 @@
 /**
  * Animal Garage cookie names (`ag_*`).
  *
- * Essential (server, httpOnly): auth/session (Supabase SSR), checkout (`ag-checkout-id`).
+ * Essential (server, httpOnly): auth/session (Supabase SSR), checkout (`ag-checkout-id`, `ag-checkout-owner`).
  * Preferences (client-readable): promo dismiss, banner rotation.
  * Consent: cookie notice acknowledgement (analytics stub).
  *

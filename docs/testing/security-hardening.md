@@ -87,9 +87,19 @@ Cross-user data isolation audit. Account repositories already keyed writes and r
 | Media delete omitted `user_id` filter after ownership fetch                                                                  | `.eq('user_id', userId)` on delete                                                                       |
 | Checkout/transaction cookies omitted explicit `secure`                                                                       | `checkoutCookieOptions()` sets `secure` outside Vite DEV                                                 |
 
-Tests: `checkout.test.ts`, `public.test.ts`, `checkout-payment-isolation.test.ts`, order snapshot isolation assertion.
+Tests: `checkout.test.ts`, `public.test.ts`, `checkout-payment-isolation.test.ts`, `checkout-user-isolation.test.ts`, order snapshot isolation assertion.
 
 Ops: apply `supabase/migrations/20261223220000_authz_isolation.sql` on the remote DB.
+
+### Checkout session binding (follow-up)
+
+| Finding                                                                             | Fix                                                                                                                                 |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `ag-checkout-id` was a capability cookie with no account binding                    | Signed-in checkouts get Saleor `checkoutEmailUpdate` / create-time email; `ag-checkout-owner` stores the session user id            |
+| Shared browser / logout could leak the previous cart                                | `syncCheckoutSessionCookies()` in `hooks.server.ts` and sign-out clear checkout + transaction cookies when the session user changes |
+| Signed-in user could operate a checkout whose Saleor email belonged to someone else | `bindCheckoutToSession()` refuses the cookie checkout, clears it, and cart add starts a fresh checkout                              |
+
+Guest checkout stays cookie-based. Payment process remains bound to `ag-transaction-id`. Residual: a stolen pair of checkout + transaction cookies can still operate a **guest** checkout until those cookies are cleared; Saleor customer attach is unused because storefront accounts are Supabase users, not Saleor customers.
 
 ## Documentation scrub (2026-07-03)
 

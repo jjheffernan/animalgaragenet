@@ -109,12 +109,12 @@ describe('auth sign-up action', () => {
 
 describe('auth sign-out', () => {
 	it('redirects home and clears the legacy session cookie', async () => {
-		let cookieDeleted = false;
+		const deleted: string[] = [];
 		const cookies = {
 			get: () => undefined,
 			set: () => {},
-			delete: () => {
-				cookieDeleted = true;
+			delete: (name: string) => {
+				deleted.push(name);
 			},
 			getAll: () => [],
 			serialize: () => ''
@@ -124,6 +124,9 @@ describe('auth sign-out', () => {
 			signOutPost({ locals: { supabase: null }, cookies } as unknown as SignOutEvent)
 		).rejects.toSatisfy((error: unknown) => isRedirect(error));
 
-		expect(cookieDeleted).toBe(true);
+		expect(deleted).toContain('ag-session');
+		expect(deleted).toContain('ag-checkout-id');
+		expect(deleted).toContain('ag-checkout-owner');
+		expect(deleted).toContain('ag-transaction-id');
 	});
 });

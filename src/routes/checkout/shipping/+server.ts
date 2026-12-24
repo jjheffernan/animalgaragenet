@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import type { ShippingAddressInput } from '#lib/types/checkout.ts';
 import {
-	getCheckoutId,
+	bindCheckoutToSession,
 	updateDeliveryMethod,
 	updateShippingAddress
 } from '#lib/server/saleor/checkout.ts';
@@ -38,11 +38,11 @@ function parseAddress(body: Partial<ShippingAddressInput>): ShippingAddressInput
 }
 
 /** Update shipping address and/or delivery method on the active checkout. */
-export const POST: RequestHandler = async ({ request, cookies }) => {
+export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 	const disabled = requireSaleorEnabled();
 	if (disabled) return disabled;
 
-	const checkoutId = getCheckoutId(cookies);
+	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
 		return json({ error: 'No active checkout', code: 'NO_CHECKOUT' }, { status: 400 });
 	}

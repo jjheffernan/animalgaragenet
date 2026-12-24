@@ -14,6 +14,7 @@ import {
 	resolveTraceparent,
 	TRACEPARENT_HEADER
 } from '#lib/server/observability/trace.ts';
+import { syncCheckoutSessionCookies } from '#lib/server/saleor/checkout.ts';
 import { getSession, parseSessionCookie, SESSION_COOKIE } from '#lib/server/supabase/auth.ts';
 import { createServerClient, isSupabaseConfigured } from '#lib/server/supabase/client.ts';
 
@@ -124,6 +125,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 				? null
 				: parseSessionCookie(event.cookies.get(SESSION_COOKIE));
 		}
+
+		syncCheckoutSessionCookies(event.cookies, event.locals.session);
 
 		if (SITE_LOCKED === 'true' && !isLockdownExemptPath(event.url.pathname)) {
 			const isAdmin = event.locals.devAdmin || canAccessAdmin(event.locals.session?.role ?? null);

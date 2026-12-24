@@ -4,10 +4,11 @@ import { resolveChannelForLocale } from '#lib/server/saleor/channels.ts';
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
 import {
 	addCheckoutLine,
+	bindCheckoutToSession,
 	createCheckout,
 	deleteCheckoutLine,
-	getCheckoutId,
 	setCheckoutId,
+	setCheckoutOwner,
 	updateCheckoutLine
 } from '#lib/server/saleor/checkout.ts';
 
@@ -26,7 +27,7 @@ interface DeleteLineBody {
 }
 
 /** Server-side cart mutations — keeps Saleor app token off the browser. */
-export const POST: RequestHandler = async ({ request, cookies, url }) => {
+export const POST: RequestHandler = async ({ request, cookies, url, locals }) => {
 	if (!isSaleorEnabled()) {
 		return json({ error: 'Saleor not configured' }, { status: 503 });
 	}
@@ -42,13 +43,14 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	const locale = url.searchParams.get('locale') ?? undefined;
 	const channel = await resolveChannelForLocale(locale ?? 'en-US');
 
-	let checkoutId = getCheckoutId(cookies);
+	let checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
-		checkoutId = (await createCheckout(channel)) ?? undefined;
+		checkoutId = (await createCheckout(channel, locals.session?.email)) ?? undefined;
 		if (!checkoutId) {
 			return json({ error: 'Failed to create checkout' }, { status: 502 });
 		}
 		setCheckoutId(cookies, checkoutId);
+		setCheckoutOwner(cookies, locals.session);
 	}
 
 	const checkout = await addCheckoutLine(checkoutId, variantId, quantity);
@@ -56,16 +58,17 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 		return json({ error: 'Failed to add line' }, { status: 502 });
 	}
 
-	setCheckoutId(cookies, checkout.id);
+	if (checkout.id) setCheckoutId(cookies, checkout.id);
+	setCheckoutOwner(cookies, locals.session);
 	return json({ checkout });
 };
 
-export const PATCH: RequestHandler = async ({ request, cookies }) => {
+export const PATCH: RequestHandler = async ({ request, cookies, locals }) => {
 	if (!isSaleorEnabled()) {
 		return json({ error: 'Saleor not configured' }, { status: 503 });
 	}
 
-	const checkoutId = getCheckoutId(cookies);
+	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
 		return json({ error: 'No active checkout' }, { status: 400 });
 	}
@@ -87,16 +90,17 @@ export const PATCH: RequestHandler = async ({ request, cookies }) => {
 		return json({ error: 'Failed to update line' }, { status: 502 });
 	}
 
-	setCheckoutId(cookies, checkout.id);
+	if (checkout.id) setCheckoutId(cookies, checkout.id);
+	setCheckoutOwner(cookies, locals.session);
 	return json({ checkout });
 };
 
-export const DELETE: RequestHandler = async ({ request, cookies }) => {
+export const DELETE: RequestHandler = async ({ request, cookies, locals }) => {
 	if (!isSaleorEnabled()) {
 		return json({ error: 'Saleor not configured' }, { status: 503 });
 	}
 
-	const checkoutId = getCheckoutId(cookies);
+	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
 	if (!checkoutId) {
 		return json({ error: 'No active checkout' }, { status: 400 });
 	}
@@ -112,6 +116,7 @@ export const DELETE: RequestHandler = async ({ request, cookies }) => {
 		return json({ error: 'Failed to remove line' }, { status: 502 });
 	}
 
-	setCheckoutId(cookies, checkout.id);
+	if (checkout.id) setCheckoutId(cookies, checkout.id);
+	setCheckoutOwner(cookies, locals.session);
 	return json({ checkout });
 };

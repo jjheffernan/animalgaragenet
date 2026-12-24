@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
+	bindCheckoutToSession,
 	getTransactionId,
 	processTransaction,
 	resolveBoundTransactionId
@@ -13,9 +14,13 @@ interface ProcessBody {
 }
 
 /** Sync transaction status after 3DS or redirect (server-side proxy). */
-export const POST: RequestHandler = async ({ request, cookies }) => {
+export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 	const disabled = requireSaleorPaymentEnabled();
 	if (disabled) return disabled;
+
+	if (!(await bindCheckoutToSession(cookies, locals.session ?? null))) {
+		return json({ error: 'No active checkout', code: 'NO_CHECKOUT' }, { status: 400 });
+	}
 
 	const body = (await request.json()) as ProcessBody;
 	const bound = resolveBoundTransactionId(getTransactionId(cookies), body.transactionId);

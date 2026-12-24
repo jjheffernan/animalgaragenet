@@ -30,7 +30,8 @@ function promoEvent(body: unknown): RequestEvent {
 		request,
 		cookies,
 		url: new URL(request.url),
-		getClientAddress: () => '127.0.0.1'
+		getClientAddress: () => '127.0.0.1',
+		locals: { session: null }
 	} as unknown as RequestEvent;
 }
 

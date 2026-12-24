@@ -26,6 +26,11 @@ describe('getProductPath', () => {
 		const part = { ...mockParts[0], category: null };
 		expect(getProductPath(part)).toBe(`/parts/parts/${part.slug}`);
 	});
+
+	it('prefers metadata publicSlug over Saleor slug', () => {
+		const merch = { ...mockProducts[0], slug: 'hh-00014', publicSlug: 'gymkhana-vinyl-stickers' };
+		expect(getProductPath(merch)).toBe('/shop/gymkhana-vinyl-stickers');
+	});
 });
 
 describe('filterShopProducts', () => {

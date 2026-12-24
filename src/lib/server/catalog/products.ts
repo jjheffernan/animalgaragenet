@@ -8,22 +8,24 @@ import {
 } from '#lib/server/catalog/shop-filters.ts';
 import {
 	getGiftCardProducts as getMockGiftCardProducts,
-	getProductBySlug
+	mockProducts
 } from '#lib/data/mock/products.ts';
 import { config } from '#lib/config/env.ts';
 import type { Product } from '#lib/types/saleor.ts';
 import { resolveChannelForLocale } from '#lib/server/saleor/channels.ts';
 import { saleorFetch } from '#lib/server/saleor/client.ts';
 import {
-	mapProduct,
 	mapProductListNode,
-	type SaleorProductDetailNode,
 	type SaleorProductListNode,
 	type SaleorTaxedMoney
 } from '#lib/server/saleor/mappers.ts';
 import { withSaleorCatalog } from '#lib/server/catalog/fallback.ts';
 import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
-import { PRODUCTS_QUERY, PRODUCT_BY_SLUG_QUERY } from '#lib/server/saleor/queries.ts';
+import { PRODUCTS_QUERY } from '#lib/server/saleor/queries.ts';
+import {
+	findProductByPublicIdentifier,
+	resolveSaleorProduct
+} from '#lib/server/catalog/product-lookup.ts';
 
 /** Extended list query — metadata + full price range for gift cards / deals. */
 const PRODUCTS_CATALOG_QUERY = `
@@ -156,21 +158,9 @@ export async function getShopProductBySlug(
 	locale: string = config.defaultLocale
 ): Promise<Product | null> {
 	return withSaleorCatalog(
-		async () => {
-			const channel = await resolveChannelForLocale(locale);
-			const result = await saleorFetch<{ product: SaleorProductDetailNode | null }>(
-				PRODUCT_BY_SLUG_QUERY,
-				{ slug, channel }
-			);
-
-			if (result.errors?.length) {
-				throw new Error(result.errors[0]?.message ?? 'Saleor product query failed');
-			}
-
-			return result.data?.product ? mapProduct(result.data.product) : null;
-		},
+		async () => resolveSaleorProduct(slug, locale),
 		// @saleor-migration: intentional — mock fallback; see docs/commerce/saleor.md#quick-migration
-		() => getProductBySlug(slug) ?? null
+		() => findProductByPublicIdentifier(mockProducts, slug) ?? null
 	);
 }
 

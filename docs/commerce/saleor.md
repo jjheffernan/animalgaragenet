@@ -62,7 +62,7 @@ Map Saleor response fields (`pricing.priceRange.start.gross`) to internal `Produ
 
 ### 2. Product detail
 
-Use `PRODUCT_BY_SLUG_QUERY` in `shop/[slug]/+page.server.ts`.
+Use `PRODUCT_BY_SLUG_QUERY` via `resolveSaleorProduct()` in `shop/[slug]/+page.server.ts`. Public URLs use Saleor `slug` or metadata `publicSlug`; variant SKUs stay internal. Alias URLs (old SKU / Saleor slug) 301 to the public slug.
 
 ### 3. Collections
 

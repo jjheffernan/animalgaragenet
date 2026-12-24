@@ -19,12 +19,30 @@ export function isMerchProduct(product: Product): boolean {
 	return product.productType !== 'PART';
 }
 
+/** Canonical storefront slug: metadata `publicSlug` when set, otherwise Saleor `slug`. */
+export function getPublicProductSlug(product: Pick<Product, 'slug' | 'publicSlug'>): string {
+	return product.publicSlug?.trim() || product.slug;
+}
+
+/** True when `identifier` is the Saleor slug, public slug, or a variant SKU (case-insensitive). */
+export function productMatchesPublicIdentifier(
+	product: Pick<Product, 'slug' | 'publicSlug' | 'variants'>,
+	identifier: string
+): boolean {
+	const needle = identifier.trim().toLowerCase();
+	if (!needle) return false;
+	if (product.slug.toLowerCase() === needle) return true;
+	if (getPublicProductSlug(product).toLowerCase() === needle) return true;
+	return product.variants.some((variant) => variant.sku.toLowerCase() === needle);
+}
+
 export function getProductPath(product: Product): string {
+	const slug = getPublicProductSlug(product);
 	if (product.productType === 'PART') {
 		const categorySlug = product.category?.slug ?? 'parts';
-		return `/parts/${categorySlug}/${product.slug}`;
+		return `/parts/${categorySlug}/${slug}`;
 	}
-	return `/shop/${product.slug}`;
+	return `/shop/${slug}`;
 }
 
 /** First purchasable variant for quick-add from listing cards (Saleor + mock). */

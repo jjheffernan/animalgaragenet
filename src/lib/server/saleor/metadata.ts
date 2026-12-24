@@ -19,8 +19,17 @@ export interface SaleorAttribute {
 
 export type ProductMetadataFields = Pick<
 	Product,
-	'productType' | 'tags' | 'compareAtPrice' | 'brand' | 'fitment'
+	'productType' | 'tags' | 'compareAtPrice' | 'brand' | 'fitment' | 'publicSlug'
 >;
+
+const PUBLIC_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Lowercase URL slug from Saleor metadata; invalid values are ignored. */
+export function parsePublicSlug(raw: string | undefined): string | undefined {
+	const slug = raw?.trim().toLowerCase();
+	if (!slug || !PUBLIC_SLUG_RE.test(slug)) return undefined;
+	return slug;
+}
 
 const PRODUCT_TYPES = new Set<ProductType>(['STANDARD', 'GIFT_CARD', 'PART']);
 
@@ -142,6 +151,7 @@ function attributeValueSlugs(
  * - `compareAtPrice` — amount number or JSON `{ amount, currency }`
  * - `fitment` — JSON array of `{ year, make, model, submodel? }`
  * - `brand` — JSON `{ name, slug, id? }` or pair `brand_slug` + `brand_name`
+ * - `publicSlug` / `public_slug` — storefront URL slug when Saleor `slug` is an internal SKU
  */
 export function mapProductMetadata(
 	metadata: SaleorMetadataEntry[] | null | undefined,
@@ -168,12 +178,14 @@ export function mapProductMetadata(
 
 	const brand = parseBrand(meta, attributes);
 	const fitment = parseFitment(meta, attributes);
+	const publicSlug = parsePublicSlug(meta.get('publicSlug') ?? meta.get('public_slug'));
 
 	return {
 		productType,
 		...(tags?.length ? { tags } : {}),
 		...(compareAtPrice ? { compareAtPrice } : {}),
 		...(brand ? { brand } : {}),
-		...(fitment?.length ? { fitment } : {})
+		...(fitment?.length ? { fitment } : {}),
+		...(publicSlug ? { publicSlug } : {})
 	};
 }

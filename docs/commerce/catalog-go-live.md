@@ -46,7 +46,14 @@ npm run test:readiness
    - `productType` (e.g. `GIFT_CARD`)
    - `tags` (`staff-pick`, `clearance`, …)
    - `brand`, `fitment`, `compareAtPrice`
+   - `publicSlug` — storefront URL slug when the Saleor slug is an internal SKU
 5. Assign categories/collections whose slugs match shop/parts filters.
+6. **Public product URLs** use a readable slug, not the variant SKU:
+   - Preferred: set Saleor **product slug** to a human slug (e.g. `gymkhana-vinyl-stickers`). Keep internal codes on **variant SKU** (`HH-00014`).
+   - Alternate: leave the Saleor slug as the internal code and set metadata `publicSlug=gymkhana-vinyl-stickers`.
+   - Old `/shop/hh-00014` (and SKU) URLs 301 to the public slug once either value is live.
+
+Do **not** introduce a separate public AG SKU for links. Readable slugs are the storefront identifier.
 
 Payment App (Stripe) is **not** required to show catalog prices — only for checkout pay.
 

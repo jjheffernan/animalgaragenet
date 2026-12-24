@@ -48,7 +48,13 @@ export type ProductType = 'STANDARD' | 'GIFT_CARD' | 'PART';
 export interface Product {
 	id: string;
 	name: string;
+	/** Saleor product slug — catalog lookup key. */
 	slug: string;
+	/**
+	 * Storefront URL slug. Saleor metadata `publicSlug` when set; otherwise `slug`.
+	 * Variant SKUs stay internal and are not used as canonical URLs.
+	 */
+	publicSlug?: string;
 	description: string;
 	thumbnail: ProductMedia | null;
 	media: ProductMedia[];

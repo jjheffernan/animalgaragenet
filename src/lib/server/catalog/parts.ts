@@ -16,18 +16,16 @@ import { isSaleorEnabled, saleorFetch } from '#lib/server/saleor/client.ts';
 import { withSaleorCatalog } from '#lib/server/catalog/fallback.ts';
 import { isProductionSiteUrl } from '#lib/server/auth/local-dev.ts';
 import {
+	findProductByPublicIdentifier,
+	resolveSaleorProduct
+} from '#lib/server/catalog/product-lookup.ts';
+import {
 	mapPartCategory,
-	mapProduct,
 	mapProductListNode,
 	type SaleorCategoryTreeNode,
-	type SaleorProductDetailNode,
 	type SaleorProductListNode
 } from '#lib/server/saleor/mappers.ts';
-import {
-	CATEGORIES_QUERY,
-	PRODUCT_BY_SLUG_QUERY,
-	PRODUCTS_QUERY
-} from '#lib/server/saleor/queries.ts';
+import { CATEGORIES_QUERY, PRODUCTS_QUERY } from '#lib/server/saleor/queries.ts';
 
 function findPartCategoryInTree(
 	categories: PartCategory[],
@@ -132,24 +130,15 @@ export async function getPartBySlug(
 ): Promise<Product | null> {
 	return withSaleorCatalog(
 		async () => {
-			const channel = await resolveChannelForLocale(locale);
-			const result = await saleorFetch<{ product: SaleorProductDetailNode | null }>(
-				PRODUCT_BY_SLUG_QUERY,
-				{ slug, channel }
-			);
-
-			if (result.errors?.length) {
-				throw new Error(result.errors[0]?.message ?? 'Saleor product query failed');
-			}
-			if (!result.data?.product) return null;
-
-			const product = mapProduct(result.data.product);
+			const product = await resolveSaleorProduct(slug, locale);
+			if (!product) return null;
 			if (!isPartProduct(product)) return null;
 			if (product.category?.slug !== categorySlug) return null;
 			return product;
 		},
 		() => {
-			const product = mockGetPartBySlug(slug);
+			const product =
+				mockGetPartBySlug(slug) ?? findProductByPublicIdentifier(mockParts, slug) ?? null;
 			if (!product) return null;
 			if (product.category?.slug !== categorySlug) return null;
 			return product;

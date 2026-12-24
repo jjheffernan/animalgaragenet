@@ -51,4 +51,17 @@ describe('mapProductMetadata', () => {
 	it('defaults productType to STANDARD', () => {
 		expect(mapProductMetadata(null, null).productType).toBe('STANDARD');
 	});
+
+	it('maps publicSlug metadata for storefront URLs', () => {
+		const fields = mapProductMetadata(
+			[{ key: 'publicSlug', value: 'Gymkhana-Vinyl-Stickers' }],
+			null
+		);
+		expect(fields.publicSlug).toBe('gymkhana-vinyl-stickers');
+	});
+
+	it('ignores invalid publicSlug metadata', () => {
+		const fields = mapProductMetadata([{ key: 'publicSlug', value: 'not a slug' }], null);
+		expect(fields.publicSlug).toBeUndefined();
+	});
 });

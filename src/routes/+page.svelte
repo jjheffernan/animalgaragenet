@@ -8,7 +8,6 @@
 	import ModelPicker from '#lib/components/catalog/ModelPicker.svelte';
 	import VideoGrid from '#lib/components/video/VideoGrid.svelte';
 	import UGCWall from '#lib/components/content/UGCWall.svelte';
-	import TrustBlocks from '#lib/components/marketing/TrustBlocks.svelte';
 	import ManifestoBlock from '#lib/components/marketing/ManifestoBlock.svelte';
 	import CountdownTimer from '#lib/components/marketing/CountdownTimer.svelte';
 	import BuildCard from '#lib/components/content/BuildCard.svelte';
@@ -172,10 +171,6 @@
 		</div>
 	</section>
 {/if}
-
-<section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-	<TrustBlocks />
-</section>
 
 {#if data.featuredTestimonials.length > 0}
 	<section class="border-y border-zinc-800 bg-zinc-900/50 py-20">

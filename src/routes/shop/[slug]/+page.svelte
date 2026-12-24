@@ -9,7 +9,6 @@
 	import MiniProductRow from '#lib/components/catalog/MiniProductRow.svelte';
 	import VariantSelector from '#lib/components/catalog/VariantSelector.svelte';
 	import NotifyMeButton from '#lib/components/catalog/NotifyMeButton.svelte';
-	import TrustBlocks from '#lib/components/marketing/TrustBlocks.svelte';
 	import { cart } from '#lib/stores/cart.svelte.ts';
 	import { recentlyViewed } from '#lib/stores/recently-viewed.svelte.ts';
 	import { getAllCatalogProducts } from '#lib/data/catalog-mock.ts';
@@ -170,8 +169,6 @@
 					Add to Cart
 				</button>
 			{/if}
-
-			<TrustBlocks class="mt-10" />
 		</AnimatedReveal>
 	</div>
 </section>

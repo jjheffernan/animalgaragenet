@@ -187,13 +187,25 @@ export function getCheckoutId(cookies: Cookies): string | undefined {
 	return cookies.get(CHECKOUT_COOKIE);
 }
 
-export function setCheckoutId(cookies: Cookies, id: string): void {
-	cookies.set(CHECKOUT_COOKIE, id, {
+/** Cookie flags for Saleor capability tokens (checkout + payment transaction). */
+export function checkoutCookieOptions(maxAge: number): {
+	path: '/';
+	httpOnly: true;
+	sameSite: 'lax';
+	secure: boolean;
+	maxAge: number;
+} {
+	return {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',
-		maxAge: 60 * 60 * 24 * 30
-	});
+		secure: !import.meta.env.DEV,
+		maxAge
+	};
+}
+
+export function setCheckoutId(cookies: Cookies, id: string): void {
+	cookies.set(CHECKOUT_COOKIE, id, checkoutCookieOptions(60 * 60 * 24 * 30));
 }
 
 export function clearCheckoutId(cookies: Cookies): void {
@@ -205,12 +217,32 @@ export function getTransactionId(cookies: Cookies): string | undefined {
 }
 
 export function setTransactionId(cookies: Cookies, id: string): void {
-	cookies.set(TRANSACTION_COOKIE, id, {
-		path: '/',
-		httpOnly: true,
-		sameSite: 'lax',
-		maxAge: 60 * 60 * 24
-	});
+	cookies.set(TRANSACTION_COOKIE, id, checkoutCookieOptions(60 * 60 * 24));
+}
+
+/**
+ * Payment process must use the httpOnly transaction cookie.
+ * A client-supplied id is accepted only when it matches the cookie (no cross-session IDOR).
+ */
+export function resolveBoundTransactionId(
+	cookieId: string | undefined,
+	bodyId: string | undefined
+):
+	| { ok: true; transactionId: string }
+	| { ok: false; status: 400 | 403; error: string; code: string } {
+	const fromBody = bodyId?.trim() || undefined;
+	if (fromBody && cookieId && fromBody !== cookieId) {
+		return {
+			ok: false,
+			status: 403,
+			error: 'Transaction does not match this checkout session.',
+			code: 'TRANSACTION_MISMATCH'
+		};
+	}
+	if (!cookieId) {
+		return { ok: false, status: 400, error: 'No active transaction', code: 'NO_TRANSACTION' };
+	}
+	return { ok: true, transactionId: cookieId };
 }
 
 export function clearTransactionId(cookies: Cookies): void {

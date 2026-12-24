@@ -47,19 +47,46 @@ export async function createRestockAlert(input: RestockAlertInput): Promise<Rest
 		return alert;
 	}
 
+	const { data: existing } = await admin
+		.from('restock_alerts')
+		.select('*')
+		.eq('email', email)
+		.eq('product_id', productId)
+		.maybeSingle();
+
+	if (existing) {
+		const existingUserId = existing.user_id ? String(existing.user_id) : null;
+		if (existingUserId && input.userId && existingUserId !== input.userId) {
+			return rowToAlert(existing);
+		}
+		const { data, error } = await admin
+			.from('restock_alerts')
+			.update({
+				product_slug: input.productSlug ?? existing.product_slug,
+				product_name: input.productName ?? existing.product_name,
+				variant_id: input.variantId ?? existing.variant_id,
+				user_id: existingUserId ?? input.userId ?? null
+			})
+			.eq('id', existing.id)
+			.select('*')
+			.single();
+		if (error || !data) {
+			console.error('restock_alerts update failed:', error?.message);
+			return null;
+		}
+		return rowToAlert(data);
+	}
+
 	const { data, error } = await admin
 		.from('restock_alerts')
-		.upsert(
-			{
-				email,
-				product_id: productId,
-				product_slug: input.productSlug ?? null,
-				product_name: input.productName ?? null,
-				variant_id: input.variantId ?? null,
-				user_id: input.userId ?? null
-			},
-			{ onConflict: 'email,product_id', ignoreDuplicates: false }
-		)
+		.insert({
+			email,
+			product_id: productId,
+			product_slug: input.productSlug ?? null,
+			product_name: input.productName ?? null,
+			variant_id: input.variantId ?? null,
+			user_id: input.userId ?? null
+		})
 		.select('*')
 		.single();
 

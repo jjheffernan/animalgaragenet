@@ -16,6 +16,8 @@ import {
 	PAYMENT_GATEWAY_UNAVAILABLE_CODE,
 	processTransaction,
 	setCheckoutId,
+	checkoutCookieOptions,
+	resolveBoundTransactionId,
 	stripeReturnDataFromUrl,
 	updateDeliveryMethod,
 	updateShippingAddress
@@ -141,6 +143,39 @@ describe('checkout cookie helpers', () => {
 
 		clearCheckoutId(cookies as never);
 		expect(getCheckoutId(cookies as never)).toBeUndefined();
+	});
+
+	it('sets httpOnly SameSite=Lax checkout cookies', () => {
+		const options = checkoutCookieOptions(60);
+		expect(options.httpOnly).toBe(true);
+		expect(options.sameSite).toBe('lax');
+		expect(options.path).toBe('/');
+		expect(options.secure).toBe(!import.meta.env.DEV);
+	});
+});
+
+describe('resolveBoundTransactionId', () => {
+	it('uses the cookie transaction id', () => {
+		expect(resolveBoundTransactionId('tx-cookie', undefined)).toEqual({
+			ok: true,
+			transactionId: 'tx-cookie'
+		});
+	});
+
+	it('rejects a body transaction id that does not match the cookie', () => {
+		expect(resolveBoundTransactionId('tx-cookie', 'tx-other')).toMatchObject({
+			ok: false,
+			status: 403,
+			code: 'TRANSACTION_MISMATCH'
+		});
+	});
+
+	it('rejects a body transaction id when the cookie is missing', () => {
+		expect(resolveBoundTransactionId(undefined, 'tx-stolen')).toMatchObject({
+			ok: false,
+			status: 400,
+			code: 'NO_TRANSACTION'
+		});
 	});
 });
 

@@ -70,7 +70,26 @@ Mock promo state is non-sensitive (discount label/percent for dev catalog); http
 | RLS contract integration tests                               | Planned in external-dependencies registry                                                                   |
 | `scripts/check-secrets.sh` alignment                         | Documented in [readiness-report.md](./readiness-report.md); run `bash scripts/check-secrets.sh` before push |
 
-Last updated: 2026-07-03
+Last updated: 2026-12-23
+
+## AuthZ / checkout isolation (2026-12-23)
+
+Cross-user data isolation audit. Account repositories already keyed writes and reads on `locals.session.id`. Fixes below close remaining checkout and public-payload gaps.
+
+| Finding                                                                                                                      | Fix                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `POST /checkout/payment/process` accepted a client `transactionId` and could operate on another session’s Saleor transaction | Bind process to the httpOnly `ag-transaction-id` cookie; reject mismatches (`resolveBoundTransactionId`) |
+| Payment initialize trusted client `amount`                                                                                   | Charge `getCheckoutShipping()` total from the cookie checkout                                            |
+| Public homepage/loyalty payloads included reviewer `userId`                                                                  | `toPublicTestimonials()` strips owner ids                                                                |
+| `testimonial_media` RLS checked media owner only                                                                             | Migration requires the linked testimonial to belong to `auth.uid()`                                      |
+| Restock/bug-report insert RLS did not constrain `user_id`                                                                    | Migration: `user_id` null or `auth.uid()`                                                                |
+| Restock upsert could reassign another user’s alert `user_id`                                                                 | Existing owned rows keep their `user_id`                                                                 |
+| Media delete omitted `user_id` filter after ownership fetch                                                                  | `.eq('user_id', userId)` on delete                                                                       |
+| Checkout/transaction cookies omitted explicit `secure`                                                                       | `checkoutCookieOptions()` sets `secure` outside Vite DEV                                                 |
+
+Tests: `checkout.test.ts`, `public.test.ts`, `checkout-payment-isolation.test.ts`, order snapshot isolation assertion.
+
+Ops: apply `supabase/migrations/20261223220000_authz_isolation.sql` on the remote DB.
 
 ## Documentation scrub (2026-07-03)
 

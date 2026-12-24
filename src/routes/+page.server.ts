@@ -19,6 +19,7 @@ import {
 	listApprovedTestimonials,
 	listFeaturedTestimonials
 } from '#lib/server/testimonials/repository.ts';
+import { toPublicTestimonials } from '#lib/server/testimonials/public.ts';
 import { testimonialsToUgcItems } from '#lib/server/testimonials/to-ugc.ts';
 import { loadHomepageVideos } from '#lib/server/youtube/public.ts';
 import type { PageServerLoad } from './$types';
@@ -63,7 +64,7 @@ export const load: PageServerLoad = async () => {
 		brands: mocksAllowed() ? mockBrands.slice(0, 8) : [],
 		popularModels: mocksAllowed() ? mockPopularModels : [],
 		activeCampaign: activeCampaign ?? null,
-		featuredTestimonials,
+		featuredTestimonials: toPublicTestimonials(featuredTestimonials),
 		heroSection: featuredSections.hero ?? getDefaultHeroSection(),
 		ugcSection: featuredSections.ugc,
 		campaignSection: featuredSections.campaign

@@ -226,7 +226,11 @@ export async function deleteMediaAsset(
 	}
 
 	await supabase.storage.from(UGC_BUCKET).remove([String(row.storage_path)]);
-	const { error: deleteError } = await supabase.from('media_assets').delete().eq('id', assetId);
+	const { error: deleteError } = await supabase
+		.from('media_assets')
+		.delete()
+		.eq('id', assetId)
+		.eq('user_id', userId);
 
 	if (deleteError) {
 		return { error: deleteError.message };
@@ -242,6 +246,14 @@ export async function linkMediaToTestimonial(
 ): Promise<void> {
 	const admin = createAdminClient();
 	if (!admin || assetIds.length === 0) return;
+
+	const { data: ownedReview } = await admin
+		.from('testimonials')
+		.select('id')
+		.eq('id', testimonialId)
+		.eq('user_id', userId)
+		.maybeSingle();
+	if (!ownedReview) return;
 
 	const { data: assets } = await admin
 		.from('media_assets')

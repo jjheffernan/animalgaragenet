@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import {
 	DEFAULT_PAYMENT_GATEWAY_ID,
 	getCheckoutId,
+	getCheckoutShipping,
 	initializePaymentGateway,
 	initializeTransaction,
 	paymentGatewayUnavailablePayload,
@@ -30,7 +31,23 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	const body = (await request.json()) as InitializeBody;
 	const gatewayId = body.gatewayId?.trim() || DEFAULT_PAYMENT_GATEWAY_ID;
 
-	const gatewayResult = await initializePaymentGateway(checkoutId, gatewayId, body.amount);
+	const snapshot = await getCheckoutShipping(checkoutId);
+	if (!snapshot) {
+		return json(
+			{ error: 'Checkout total is unavailable', code: 'INVALID_AMOUNT' },
+			{ status: 400 }
+		);
+	}
+
+	const amount = snapshot.shipping.total.amount;
+	if (typeof amount !== 'number' || amount <= 0) {
+		return json(
+			{ error: 'Checkout total is unavailable', code: 'INVALID_AMOUNT' },
+			{ status: 400 }
+		);
+	}
+
+	const gatewayResult = await initializePaymentGateway(checkoutId, gatewayId, amount);
 	if (!gatewayResult.ok) {
 		return json(paymentGatewayUnavailablePayload(gatewayResult.error), { status: 502 });
 	}
@@ -39,18 +56,11 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		return json({ gateway: gatewayResult.data, gatewayId });
 	}
 
-	if (typeof body.amount !== 'number' || body.amount <= 0) {
-		return json(
-			{ error: 'amount is required to start a transaction', code: 'INVALID_AMOUNT' },
-			{ status: 400 }
-		);
-	}
-
 	const idempotencyKey = crypto.randomUUID();
 	const txResult = await initializeTransaction(
 		checkoutId,
 		gatewayId,
-		body.amount,
+		amount,
 		body.gatewayData,
 		idempotencyKey
 	);
@@ -64,7 +74,6 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	return json({
 		gateway: gatewayResult.data,
 		gatewayId,
-		transactionId: txResult.data.transactionId,
 		data: txResult.data.data,
 		eventType: txResult.data.eventType
 	});

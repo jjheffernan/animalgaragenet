@@ -2,7 +2,7 @@
 	import type { Testimonial } from '#lib/types/testimonial.ts';
 
 	interface Props {
-		testimonial: Testimonial;
+		testimonial: Omit<Testimonial, 'userId'> & { userId?: string };
 		compact?: boolean;
 	}
 

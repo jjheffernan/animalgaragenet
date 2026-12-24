@@ -1,6 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getTransactionId, processTransaction } from '#lib/server/saleor/checkout.ts';
+import {
+	getTransactionId,
+	processTransaction,
+	resolveBoundTransactionId
+} from '#lib/server/saleor/checkout.ts';
 import { requireSaleorPaymentEnabled } from '#lib/server/saleor/checkout-route-helpers.ts';
 
 interface ProcessBody {
@@ -14,13 +18,13 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	if (disabled) return disabled;
 
 	const body = (await request.json()) as ProcessBody;
-	const transactionId = body.transactionId?.trim() || getTransactionId(cookies);
+	const bound = resolveBoundTransactionId(getTransactionId(cookies), body.transactionId);
 
-	if (!transactionId) {
-		return json({ error: 'No active transaction', code: 'NO_TRANSACTION' }, { status: 400 });
+	if (!bound.ok) {
+		return json({ error: bound.error, code: bound.code }, { status: bound.status });
 	}
 
-	const result = await processTransaction(transactionId, body.data);
+	const result = await processTransaction(bound.transactionId, body.data);
 	if (!result.ok) {
 		return json({ error: result.error, code: 'TRANSACTION_PROCESS_FAILED' }, { status: 502 });
 	}

@@ -43,6 +43,7 @@ describe('order snapshots repository', () => {
 		const orders = await listOrderSnapshotsForUser('user-1');
 		expect(orders).toHaveLength(1);
 		expect(orders[0]?.saleorOrderId).toBe('saleor-ord-1');
+		expect(await listOrderSnapshotsForUser('user-2')).toEqual([]);
 	});
 
 	it('upsertOrderSnapshot dedupes by saleorOrderId in mock mode', async () => {

@@ -9,6 +9,7 @@ import {
 	listApprovedTestimonials,
 	listTestimonialsForUser
 } from '#lib/server/testimonials/repository.ts';
+import { toPublicTestimonials } from '#lib/server/testimonials/public.ts';
 import { validateTestimonialFields } from '#lib/server/testimonials/validation.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -22,7 +23,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		authenticated: Boolean(session),
 		user: session,
-		approved: await enrichTestimonialsWithPhotos(approved),
+		approved: toPublicTestimonials(await enrichTestimonialsWithPhotos(approved)),
 		userTestimonials
 	};
 };

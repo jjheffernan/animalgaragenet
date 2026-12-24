@@ -1,5 +1,5 @@
 import { config } from '#lib/config/env.ts';
-import { saleorDescriptionToPlainText } from '#lib/server/saleor/description.ts';
+import { saleorDescriptionToPlainText } from '#lib/saleor/description.ts';
 
 export const SITE_NAME = 'Animal Garage';
 

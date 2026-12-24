@@ -5,7 +5,7 @@ import {
 	type SaleorAttribute,
 	type SaleorMetadataEntry
 } from '#lib/server/saleor/metadata.ts';
-import { saleorDescriptionToPlainText } from '#lib/server/saleor/description.ts';
+import { saleorDescriptionToPlainText } from '#lib/saleor/description.ts';
 
 /** Saleor GraphQL money wrapper (`gross` / `net`). */
 export interface SaleorTaxedMoney {

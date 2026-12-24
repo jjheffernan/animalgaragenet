@@ -5,6 +5,7 @@ import {
 	type SaleorAttribute,
 	type SaleorMetadataEntry
 } from '#lib/server/saleor/metadata.ts';
+import { saleorDescriptionToPlainText } from '#lib/server/saleor/description.ts';
 
 /** Saleor GraphQL money wrapper (`gross` / `net`). */
 export interface SaleorTaxedMoney {
@@ -119,7 +120,7 @@ export function mapProduct(node: SaleorProductDetailNode): Product {
 		id: node.id,
 		name: node.name,
 		slug: node.slug,
-		description: node.description ?? '',
+		description: saleorDescriptionToPlainText(node.description),
 		thumbnail: node.thumbnail ? mapMedia(node.thumbnail, `${node.id}-thumb`, node.name) : null,
 		media,
 		pricing,
@@ -155,7 +156,7 @@ export function mapCollection(node: SaleorCollectionNode, products: Product[] = 
 		id: node.id,
 		name: node.name,
 		slug: node.slug,
-		description: node.description ?? '',
+		description: saleorDescriptionToPlainText(node.description),
 		backgroundImage: node.backgroundImage
 			? { url: node.backgroundImage.url, alt: node.backgroundImage.alt ?? node.name }
 			: null,

@@ -30,4 +30,9 @@ describe('site-meta', () => {
 		expect(metaDescriptionFromText(html)).toBe('Hello world');
 		expect(metaDescriptionFromText('x'.repeat(200)).length).toBeLessThanOrEqual(160);
 	});
+
+	it('flattens Saleor Editor.js JSON in meta descriptions', () => {
+		const editorJs = `{"blocks":[{"type":"paragraph","data":{"text":"Plain sticker copy."}}]}`;
+		expect(metaDescriptionFromText(editorJs)).toBe('Plain sticker copy.');
+	});
 });

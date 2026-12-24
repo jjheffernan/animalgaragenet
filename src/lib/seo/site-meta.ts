@@ -1,4 +1,5 @@
 import { config } from '#lib/config/env.ts';
+import { saleorDescriptionToPlainText } from '#lib/server/saleor/description.ts';
 
 export const SITE_NAME = 'Animal Garage';
 
@@ -19,7 +20,7 @@ export function defaultOgImageUrl(): string {
 
 /** Plain-text excerpt for meta descriptions (strips HTML, caps length). */
 export function metaDescriptionFromText(text: string, maxLen = 160): string {
-	const plain = text
+	const plain = saleorDescriptionToPlainText(text)
 		.replace(/<[^>]+>/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();

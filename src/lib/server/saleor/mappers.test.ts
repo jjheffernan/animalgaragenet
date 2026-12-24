@@ -6,6 +6,8 @@ import {
 	type SaleorProductListNode
 } from './mappers';
 
+const stickerEditorJsDescription = `{"time": 1797957259885, "blocks": [{"id": "720096cda3", "data": {"text": "Weatherproof die-cut vinyl stickers featuring the AnimalGarage Gymkhana censor-bar artwork. Sold as singles or a 3-pack to add on to merch orders and pass the $75 free-shipping threshold."}, "type": "paragraph"}], "version": "2.24.3"}`;
+
 const listNodeFixture: SaleorProductListNode = {
 	id: 'UHJvZHVjdDox',
 	name: 'AG Logo Tee',
@@ -71,6 +73,17 @@ describe('mapProductListNode', () => {
 		expect(product.isAvailableForPurchase).toBe(true);
 		expect(product.productType).toBe('STANDARD');
 		expect(product.variants).toEqual([]);
+	});
+
+	it('maps Editor.js description to plain text', () => {
+		const product = mapProductListNode({
+			...listNodeFixture,
+			description: stickerEditorJsDescription
+		});
+
+		expect(product.description).toBe(
+			'Weatherproof die-cut vinyl stickers featuring the AnimalGarage Gymkhana censor-bar artwork. Sold as singles or a 3-pack to add on to merch orders and pass the $75 free-shipping threshold.'
+		);
 	});
 
 	it('maps default variant on list nodes when present', () => {

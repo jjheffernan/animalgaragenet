@@ -7,8 +7,10 @@ import {
 	bindCheckoutToSession,
 	createCheckout,
 	deleteCheckoutLine,
+	recoverMissingCheckout,
 	setCheckoutId,
 	setCheckoutOwner,
+	toPublicCheckout,
 	updateCheckoutLine
 } from '#lib/server/saleor/checkout.ts';
 
@@ -53,14 +55,23 @@ export const POST: RequestHandler = async ({ request, cookies, url, locals }) =>
 		setCheckoutOwner(cookies, locals.session);
 	}
 
-	const checkout = await addCheckoutLine(checkoutId, variantId, quantity);
+	let checkout = await addCheckoutLine(checkoutId, variantId, quantity);
+	if (!checkout && (await recoverMissingCheckout(cookies, checkoutId))) {
+		checkoutId = (await createCheckout(channel, locals.session?.email)) ?? undefined;
+		if (!checkoutId) {
+			return json({ error: 'Failed to create checkout' }, { status: 502 });
+		}
+		setCheckoutId(cookies, checkoutId);
+		setCheckoutOwner(cookies, locals.session);
+		checkout = await addCheckoutLine(checkoutId, variantId, quantity);
+	}
 	if (!checkout) {
 		return json({ error: 'Failed to add line' }, { status: 502 });
 	}
 
 	if (checkout.id) setCheckoutId(cookies, checkout.id);
 	setCheckoutOwner(cookies, locals.session);
-	return json({ checkout });
+	return json({ checkout: toPublicCheckout(checkout) });
 };
 
 export const PATCH: RequestHandler = async ({ request, cookies, locals }) => {
@@ -92,7 +103,7 @@ export const PATCH: RequestHandler = async ({ request, cookies, locals }) => {
 
 	if (checkout.id) setCheckoutId(cookies, checkout.id);
 	setCheckoutOwner(cookies, locals.session);
-	return json({ checkout });
+	return json({ checkout: toPublicCheckout(checkout) });
 };
 
 export const DELETE: RequestHandler = async ({ request, cookies, locals }) => {
@@ -118,5 +129,5 @@ export const DELETE: RequestHandler = async ({ request, cookies, locals }) => {
 
 	if (checkout.id) setCheckoutId(cookies, checkout.id);
 	setCheckoutOwner(cookies, locals.session);
-	return json({ checkout });
+	return json({ checkout: toPublicCheckout(checkout) });
 };

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { CheckoutShippingDisplay } from '#lib/types/checkout.ts';
 	import {
@@ -15,18 +15,26 @@
 
 	let { data } = $props();
 
-	let firstName = $state('');
-	let lastName = $state('');
-	let streetAddress1 = $state('');
-	let city = $state('');
-	let countryArea = $state('');
-	let postalCode = $state('');
-	let country = $state('US');
-	let selectedMethodId = $state('');
-	let shipping = $state<CheckoutShippingDisplay | null>(data.shipping);
+	const seed = untrack(() => data);
+	const savedAddress = seed.shipping?.shippingAddress;
+	let email = $state(seed.sessionEmail ?? seed.shipping?.email ?? '');
+	let firstName = $state(savedAddress?.firstName ?? '');
+	let lastName = $state(savedAddress?.lastName ?? '');
+	let streetAddress1 = $state(savedAddress?.streetAddress1 ?? '');
+	let city = $state(savedAddress?.city ?? '');
+	let countryArea = $state(savedAddress?.countryArea ?? '');
+	let postalCode = $state(savedAddress?.postalCode ?? '');
+	let country = $state(savedAddress?.country ?? 'US');
+	let selectedMethodId = $state(seed.shipping?.selectedShippingMethodId ?? '');
+	let shippingOverride = $state<CheckoutShippingDisplay | null | undefined>(undefined);
+	const shipping = $derived(
+		shippingOverride === undefined ? (data.shipping ?? null) : shippingOverride
+	);
 	let shippingSaving = $state(false);
 	let shippingError = $state('');
-	let addressSaved = $state(Boolean(data.shipping?.shippingMethods.length));
+	let addressSaved = $state(
+		Boolean(seed.shipping?.shippingAddress) || Boolean(seed.shipping?.shippingMethods.length)
+	);
 	let paymentElementContainer = $state<HTMLDivElement | null>(null);
 	let stripeHandle = $state<StripeElementsHandle | null>(null);
 	let stripePublishableKey = $state<string | null>(null);
@@ -35,6 +43,8 @@
 	let gatewayError = $state('');
 	let paymentProcessing = $state(false);
 	let paymentError = $state('');
+
+	const emailLocked = $derived(Boolean(data.sessionEmail));
 
 	onMount(() => {
 		cart.init();
@@ -46,8 +56,9 @@
 		}
 	});
 
-	const useSaleorDisplay = $derived(data.saleorEnabled && cart.checkout !== null);
-	const checkoutLines = $derived(cart.checkout?.lines ?? []);
+	const saleorCheckout = $derived(cart.checkout ?? data.checkout);
+	const useSaleorDisplay = $derived(data.saleorEnabled && saleorCheckout !== null);
+	const checkoutLines = $derived(saleorCheckout?.lines ?? []);
 	const cartProducts = $derived(cart.getCartProducts());
 
 	const isEmpty = $derived(
@@ -57,9 +68,14 @@
 	const paymentConfigured = $derived(
 		data.saleorEnabled ? (shipping?.paymentGateways.length ?? 0) > 0 : false
 	);
-	const shippingComplete = $derived(Boolean(shipping?.selectedShippingMethodId));
+	const shippingComplete = $derived(
+		shipping?.isShippingRequired === false
+			? Boolean(shipping?.billingAddressSet)
+			: Boolean(shipping?.selectedShippingMethodId)
+	);
+	const emailReady = $derived(Boolean(shipping?.email));
 	const shouldInitializeGateway = $derived(
-		data.saleorEnabled && paymentConfigured && shippingComplete && !isEmpty
+		data.saleorEnabled && paymentConfigured && shippingComplete && emailReady && !isEmpty
 	);
 	const canPay = $derived(
 		shouldInitializeGateway && gatewayInitialized && !gatewayInitializing && !paymentProcessing
@@ -67,6 +83,7 @@
 
 	const payButtonLabel = $derived.by(() => {
 		if (!data.saleorEnabled) return 'Checkout unavailable — Saleor not configured';
+		if (!emailReady) return 'Save email and address to continue';
 		if (!shippingComplete) return 'Select shipping to continue';
 		if (!paymentConfigured) return 'Payment unavailable — configure Payment App in Saleor';
 		if (gatewayInitializing) return 'Loading payment…';
@@ -138,7 +155,9 @@
 	$effect(() => {
 		const key = stripePublishableKey;
 		const container = paymentElementContainer;
-		if (!key || !container) return;
+		const amount = shipping?.total.amount;
+		const currency = shipping?.total.currency;
+		if (!key || !container || typeof amount !== 'number' || !currency) return;
 
 		let cancelled = false;
 		let localHandle: StripeElementsHandle | null = null;
@@ -147,7 +166,7 @@
 			stripeHandle?.destroy();
 			stripeHandle = null;
 
-			const handle = await mountPaymentElement(container, key);
+			const handle = await mountPaymentElement(container, key, { amount, currency });
 			if (cancelled) {
 				handle?.destroy();
 				return;
@@ -175,18 +194,22 @@
 	});
 
 	const summarySubtotal = $derived(
-		useSaleorDisplay ? (shipping?.subtotal.amount ?? cart.subtotal) : cart.subtotal
+		useSaleorDisplay
+			? (shipping?.subtotal.amount ?? saleorCheckout?.subtotal.amount ?? cart.subtotal)
+			: cart.subtotal
 	);
 
 	const summaryCurrency = $derived(
 		useSaleorDisplay
-			? (shipping?.subtotal.currency ?? cart.subtotalCurrency)
+			? (shipping?.subtotal.currency ?? saleorCheckout?.subtotal.currency ?? cart.subtotalCurrency)
 			: cart.subtotalCurrency
 	);
 
 	const summaryShipping = $derived(shipping?.shippingPrice ?? null);
 	const summaryTotal = $derived(
-		useSaleorDisplay && shipping ? shipping.total.amount : cart.subtotal
+		useSaleorDisplay && shipping
+			? shipping.total.amount
+			: (saleorCheckout?.subtotal.amount ?? cart.subtotal)
 	);
 
 	async function saveAddress(event: SubmitEvent) {
@@ -201,6 +224,7 @@
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
+					email,
 					address: { firstName, lastName, streetAddress1, city, countryArea, postalCode, country }
 				})
 			});
@@ -215,10 +239,13 @@
 				return;
 			}
 
-			shipping = payload.shipping ?? null;
-			addressSaved = Boolean(shipping?.shippingMethods.length);
-			if (shipping?.selectedShippingMethodId) {
-				selectedMethodId = shipping.selectedShippingMethodId;
+			shippingOverride = payload.shipping ?? null;
+			addressSaved =
+				Boolean(payload.shipping?.shippingAddress) ||
+				Boolean(payload.shipping?.shippingMethods.length);
+			if (payload.shipping?.email) email = payload.shipping.email;
+			if (payload.shipping?.selectedShippingMethodId) {
+				selectedMethodId = payload.shipping.selectedShippingMethodId;
 			}
 		} catch {
 			shippingError = 'Network error — try again.';
@@ -251,7 +278,7 @@
 				return;
 			}
 
-			shipping = payload.shipping ?? null;
+			shippingOverride = payload.shipping ?? null;
 		} catch {
 			shippingError = 'Network error — try again.';
 		} finally {
@@ -295,15 +322,59 @@
 			}
 
 			const returnUrl = new URL(resolve('checkout/payment/complete'), window.location.origin).href;
-			const { error: confirmError } = await stripeHandle.stripe.confirmPayment({
+			const { error: confirmError, paymentIntent } = await stripeHandle.stripe.confirmPayment({
 				elements: stripeHandle.elements,
 				clientSecret,
-				confirmParams: { return_url: returnUrl }
+				confirmParams: { return_url: returnUrl },
+				redirect: 'if_required'
 			});
 
 			if (confirmError) {
 				paymentError = confirmError.message ?? 'Payment could not be confirmed.';
+				return;
 			}
+
+			const intentStatus = paymentIntent?.status;
+			if (intentStatus && intentStatus !== 'succeeded' && intentStatus !== 'requires_capture') {
+				paymentError = 'Payment is not complete yet.';
+				return;
+			}
+
+			const processResponse = await fetch('/checkout/payment/process', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({})
+			});
+			const processPayload = (await processResponse.json()) as {
+				eventType?: string | null;
+				error?: string;
+			};
+			if (!processResponse.ok) {
+				paymentError = processPayload.error ?? 'Payment could not be confirmed.';
+				return;
+			}
+			if (
+				processPayload.eventType !== 'CHARGE_SUCCESS' &&
+				processPayload.eventType !== 'AUTHORIZATION_SUCCESS'
+			) {
+				paymentError = 'Payment is not complete yet.';
+				return;
+			}
+
+			const completeResponse = await fetch('/checkout/payment/complete', { method: 'POST' });
+			const completePayload = (await completeResponse.json()) as {
+				orderId?: string;
+				error?: string;
+			};
+			if (!completeResponse.ok || !completePayload.orderId) {
+				paymentError = completePayload.error ?? 'Order could not be created.';
+				return;
+			}
+
+			cart.clear();
+			window.location.assign(
+				`${resolve('account/orders')}?placed=${encodeURIComponent(completePayload.orderId)}`
+			);
 		} catch {
 			paymentError = 'Network error — try again.';
 		} finally {
@@ -346,6 +417,26 @@
 			<div class="space-y-8 lg:col-span-3">
 				<AnimatedReveal>
 					<form class="space-y-8" onsubmit={saveAddress}>
+						<fieldset class="space-y-4" disabled={!data.saleorEnabled}>
+							<legend class="font-display text-sm font-bold tracking-widest text-white uppercase">
+								Contact
+							</legend>
+							<label class="block">
+								<span class="text-xs font-bold tracking-widest text-zinc-500 uppercase">
+									Email
+								</span>
+								<input
+									type="email"
+									name="email"
+									bind:value={email}
+									required
+									readonly={emailLocked}
+									autocomplete="email"
+									class="mt-1 w-full rounded-sm border border-zinc-700 bg-zinc-900 px-4 py-3 text-white read-only:text-zinc-300 focus:border-red-600 focus:outline-none"
+								/>
+							</label>
+						</fieldset>
+
 						<fieldset class="space-y-4" disabled={!data.saleorEnabled}>
 							<legend class="font-display text-sm font-bold tracking-widest text-white uppercase">
 								Shipping
@@ -467,7 +558,7 @@
 							{/if}
 						</fieldset>
 
-						{#if data.saleorEnabled && addressSaved && shipping?.shippingMethods.length}
+						{#if data.saleorEnabled && addressSaved && shipping?.isShippingRequired !== false && shipping?.shippingMethods.length}
 							<fieldset class="space-y-3">
 								<legend class="font-display text-sm font-bold tracking-widest text-white uppercase">
 									Shipping method
@@ -504,6 +595,10 @@
 									<p class="text-sm text-zinc-400">
 										Payment requires Saleor. Your mock cart is preserved in this browser until live
 										checkout is enabled.
+									</p>
+								{:else if !emailReady}
+									<p class="text-sm text-zinc-400">
+										Save your email and address to load Stripe Payment Element.
 									</p>
 								{:else if !paymentConfigured}
 									<div class="space-y-2 text-sm text-zinc-400" role="status">
@@ -581,8 +676,6 @@
 								{/each}
 							{:else}
 								{#each cartProducts as { item, product } (item.variantId)}
-									{@const variant =
-										product.variants.find((v) => v.id === item.variantId) ?? product.variants[0]}
 									<li class="flex gap-3 text-sm">
 										{#if product.thumbnail}
 											<img
@@ -600,8 +693,14 @@
 										</div>
 										<span class="shrink-0 text-zinc-300">
 											{locale.formatPrice(
-												variant.pricing.price.amount * item.quantity,
-												variant.pricing.price.currency
+												(
+													product.variants.find((v) => v.id === item.variantId) ??
+													product.variants[0]
+												).pricing.price.amount * item.quantity,
+												(
+													product.variants.find((v) => v.id === item.variantId) ??
+													product.variants[0]
+												).pricing.price.currency
 											)}
 										</span>
 									</li>

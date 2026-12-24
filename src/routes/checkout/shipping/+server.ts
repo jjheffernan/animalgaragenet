@@ -3,13 +3,19 @@ import type { RequestHandler } from './$types';
 import type { ShippingAddressInput } from '#lib/types/checkout.ts';
 import {
 	bindCheckoutToSession,
+	parseCheckoutEmail,
+	toPublicShipping,
+	updateBillingAddress,
+	updateCheckoutEmail,
 	updateDeliveryMethod,
 	updateShippingAddress
 } from '#lib/server/saleor/checkout.ts';
 import { requireSaleorEnabled } from '#lib/server/saleor/checkout-route-helpers.ts';
 
 interface ShippingBody {
+	email?: string;
 	address?: Partial<ShippingAddressInput>;
+	billingAddress?: Partial<ShippingAddressInput>;
 	deliveryMethodId?: string;
 }
 
@@ -55,7 +61,12 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		if (!result.ok) {
 			return json({ error: result.error, code: 'DELIVERY_METHOD_FAILED' }, { status: 502 });
 		}
-		return json({ shipping: result.data });
+		return json({ shipping: toPublicShipping(result.data) });
+	}
+
+	const email = parseCheckoutEmail(locals.session?.email ?? body.email);
+	if (!email) {
+		return json({ error: 'A valid email is required', code: 'INVALID_EMAIL' }, { status: 400 });
 	}
 
 	const address = parseAddress(body.address ?? {});
@@ -66,10 +77,28 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		);
 	}
 
+	const billing = body.billingAddress ? parseAddress(body.billingAddress) : address;
+	if (!billing) {
+		return json(
+			{ error: 'Complete billing address is required', code: 'INVALID_BILLING_ADDRESS' },
+			{ status: 400 }
+		);
+	}
+
+	const emailUpdated = await updateCheckoutEmail(checkoutId, email);
+	if (!emailUpdated) {
+		return json({ error: 'Could not save email', code: 'EMAIL_UPDATE_FAILED' }, { status: 502 });
+	}
+
 	const result = await updateShippingAddress(checkoutId, address);
 	if (!result.ok) {
 		return json({ error: result.error, code: 'SHIPPING_ADDRESS_FAILED' }, { status: 502 });
 	}
 
-	return json({ shipping: result.data });
+	const billingResult = await updateBillingAddress(checkoutId, billing);
+	if (!billingResult.ok) {
+		return json({ error: billingResult.error, code: 'BILLING_ADDRESS_FAILED' }, { status: 502 });
+	}
+
+	return json({ shipping: toPublicShipping(billingResult.data) });
 };

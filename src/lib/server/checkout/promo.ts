@@ -14,7 +14,8 @@ import {
 	getCheckoutLines,
 	removePromoCode,
 	setCheckoutId,
-	setCheckoutOwner
+	setCheckoutOwner,
+	toPublicCheckout
 } from '#lib/server/saleor/checkout.ts';
 
 export const MOCK_PROMO_COOKIE = 'ag-mock-promo';
@@ -95,7 +96,7 @@ export async function redeemCode(
 			message: result.checkout.discountName
 				? `Applied: ${result.checkout.discountName}`
 				: 'Code applied to your cart.',
-			checkout: result.checkout
+			checkout: toPublicCheckout(result.checkout)
 		};
 	}
 
@@ -147,7 +148,7 @@ export async function clearCode(
 		return {
 			ok: true,
 			message: 'Code removed.',
-			checkout: result.checkout
+			checkout: toPublicCheckout(result.checkout)
 		};
 	}
 
@@ -167,7 +168,11 @@ export async function getPromoStatus(
 	if (saleorEnabled) {
 		const checkoutId = await bindCheckoutToSession(cookies, session);
 		const checkout = checkoutId ? await getCheckoutLines(checkoutId) : null;
-		return { saleorEnabled, checkout, mockPromo: null };
+		return {
+			saleorEnabled,
+			checkout: checkout ? toPublicCheckout(checkout) : null,
+			mockPromo: null
+		};
 	}
 
 	return {

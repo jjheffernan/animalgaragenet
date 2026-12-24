@@ -1,11 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import {
-	bindCheckoutToSession,
-	clearCheckoutId,
-	clearTransactionId,
-	completeCheckout
-} from '#lib/server/saleor/checkout.ts';
+import { finishPaidCheckout } from '#lib/server/saleor/checkout.ts';
 import { requireSaleorPaymentEnabled } from '#lib/server/saleor/checkout-route-helpers.ts';
 
 /** Complete checkout and create order when payment covers total. */
@@ -13,18 +8,10 @@ export const POST: RequestHandler = async ({ cookies, locals }) => {
 	const disabled = requireSaleorPaymentEnabled();
 	if (disabled) return disabled;
 
-	const checkoutId = await bindCheckoutToSession(cookies, locals.session);
-	if (!checkoutId) {
-		return json({ error: 'No active checkout', code: 'NO_CHECKOUT' }, { status: 400 });
-	}
-
-	const result = await completeCheckout(checkoutId);
+	const result = await finishPaidCheckout(cookies, locals.session);
 	if (!result.ok) {
-		return json({ error: result.error, code: 'CHECKOUT_COMPLETE_FAILED' }, { status: 502 });
+		return json({ error: result.error, code: result.code }, { status: result.status });
 	}
 
-	clearCheckoutId(cookies);
-	clearTransactionId(cookies);
-
-	return json({ orderId: result.data.orderId });
+	return json({ orderId: result.orderId });
 };

@@ -20,6 +20,7 @@ vi.mock('#lib/server/saleor/checkout.ts', async () => {
 		initializePaymentGateway: vi.fn(),
 		initializeTransaction: vi.fn(),
 		processTransaction: vi.fn(),
+		recoverMissingCheckout: vi.fn(async () => false),
 		setTransactionId: vi.fn()
 	};
 });
@@ -89,7 +90,19 @@ describe('checkout payment isolation', () => {
 				total: { amount: 68.48, currency: 'USD' },
 				shippingMethods: [],
 				selectedShippingMethodId: 'ship-1',
-				paymentGateways: [{ id: 'saleor.app.payment.stripe', name: 'Stripe', currencies: ['USD'] }]
+				paymentGateways: [{ id: 'saleor.app.payment.stripe', name: 'Stripe', currencies: ['USD'] }],
+				email: 'guest@example.com',
+				isShippingRequired: true,
+				shippingAddress: {
+					firstName: 'Alex',
+					lastName: 'Driver',
+					streetAddress1: '123 Garage Ln',
+					city: 'Austin',
+					countryArea: 'TX',
+					postalCode: '78701',
+					country: 'US'
+				},
+				billingAddressSet: true
 			}
 		});
 		vi.mocked(initializePaymentGateway).mockResolvedValue({
@@ -125,5 +138,61 @@ describe('checkout payment isolation', () => {
 		);
 		const payload = await response.json();
 		expect(payload.transactionId).toBeUndefined();
+	});
+
+	it('refuses payment initialize when checkout email is missing', async () => {
+		vi.mocked(bindCheckoutToSession).mockResolvedValue('chk-1');
+		vi.mocked(getCheckoutShipping).mockResolvedValue({
+			checkout: {
+				lines: [
+					{
+						id: 'line-1',
+						quantity: 1,
+						variantId: 'variant-1',
+						variantName: 'Medium',
+						productId: 'product-1',
+						productName: 'Tee',
+						productSlug: 'tee',
+						thumbnail: null,
+						unitPrice: { amount: 59.98, currency: 'USD' },
+						lineTotal: { amount: 59.98, currency: 'USD' }
+					}
+				],
+				subtotal: { amount: 59.98, currency: 'USD' }
+			},
+			shipping: {
+				subtotal: { amount: 59.98, currency: 'USD' },
+				shippingPrice: { amount: 8.5, currency: 'USD' },
+				total: { amount: 68.48, currency: 'USD' },
+				shippingMethods: [],
+				selectedShippingMethodId: 'ship-1',
+				paymentGateways: [{ id: 'saleor.app.payment.stripe', name: 'Stripe', currencies: ['USD'] }],
+				email: null,
+				isShippingRequired: true,
+				shippingAddress: {
+					firstName: 'Alex',
+					lastName: 'Driver',
+					streetAddress1: '123 Garage Ln',
+					city: 'Austin',
+					countryArea: 'TX',
+					postalCode: '78701',
+					country: 'US'
+				},
+				billingAddressSet: true
+			}
+		});
+
+		const response = await initializePayment({
+			request: jsonRequest('http://localhost/checkout/payment/initialize', {
+				startTransaction: true
+			}),
+			cookies: {},
+			locals: { session: null }
+		} as unknown as InitializeEvent);
+
+		expect(response.status).toBe(400);
+		expect(initializePaymentGateway).not.toHaveBeenCalled();
+		const payload = await response.json();
+		expect(payload.code).toBe('EMAIL_REQUIRED');
 	});
 });

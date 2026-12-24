@@ -14,6 +14,8 @@
 				return 'Checkout session expired. Return to cart and start again.';
 			case 'process_failed':
 				return data.error ?? 'Payment could not be confirmed.';
+			case 'payment_incomplete':
+				return data.error ?? 'Payment is not complete yet. Return to checkout and try again.';
 			case 'complete_failed':
 				return data.error ?? 'Order could not be created.';
 			default:

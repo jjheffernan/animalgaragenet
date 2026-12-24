@@ -10,6 +10,7 @@ import { resolveChannelForLocale } from '#lib/server/saleor/channels.ts';
 import { isSaleorEnabled, saleorFetch } from '#lib/server/saleor/client.ts';
 import {
 	CHECKOUT_ADD_PROMO_CODE,
+	CHECKOUT_BILLING_ADDRESS_UPDATE,
 	CHECKOUT_COMPLETE,
 	CHECKOUT_CREATE,
 	CHECKOUT_DELIVERY_METHOD_UPDATE,
@@ -112,11 +113,50 @@ interface SaleorPaymentGateway {
 	currencies: string[];
 }
 
+interface SaleorAddressNode {
+	firstName?: string | null;
+	lastName?: string | null;
+	streetAddress1?: string | null;
+	city?: string | null;
+	countryArea?: string | null;
+	postalCode?: string | null;
+	country?: { code?: string | null } | string | null;
+}
+
 interface SaleorCheckoutShippingNode extends SaleorCheckoutNode {
+	email?: string | null;
+	isShippingRequired?: boolean | null;
+	shippingAddress?: SaleorAddressNode | null;
+	billingAddress?: SaleorAddressNode | null;
 	shippingPrice?: SaleorMoneyGross | null;
 	deliveryMethod?: { id: string; name: string } | null;
 	availableShippingMethods?: SaleorShippingMethod[];
 	availablePaymentGateways?: SaleorPaymentGateway[];
+}
+
+function mapSaleorAddress(
+	address: SaleorAddressNode | null | undefined
+): ShippingAddressInput | null {
+	if (!address) return null;
+	const country =
+		typeof address.country === 'string' ? address.country : (address.country?.code ?? '');
+	const firstName = address.firstName?.trim() ?? '';
+	const lastName = address.lastName?.trim() ?? '';
+	const streetAddress1 = address.streetAddress1?.trim() ?? '';
+	const city = address.city?.trim() ?? '';
+	const postalCode = address.postalCode?.trim() ?? '';
+	if (!firstName || !lastName || !streetAddress1 || !city || !postalCode || !country) {
+		return null;
+	}
+	return {
+		firstName,
+		lastName,
+		streetAddress1,
+		city,
+		countryArea: address.countryArea?.trim() ?? '',
+		postalCode,
+		country
+	};
 }
 
 function mapShippingMethod(method: SaleorShippingMethod): ShippingMethodDisplay {
@@ -144,8 +184,23 @@ function mapCheckoutShipping(node: SaleorCheckoutShippingNode): CheckoutShipping
 			id: g.id,
 			name: g.name,
 			currencies: g.currencies
-		}))
+		})),
+		email: node.email?.trim() || null,
+		isShippingRequired: node.isShippingRequired !== false,
+		shippingAddress: mapSaleorAddress(node.shippingAddress),
+		billingAddressSet: Boolean(mapSaleorAddress(node.billingAddress))
 	};
+}
+
+/** Strip Saleor checkout ids before sending snapshots to the browser. */
+export function toPublicCheckout(checkout: CheckoutDisplay): CheckoutDisplay {
+	const { id: _id, ...rest } = checkout;
+	return rest;
+}
+
+export function toPublicShipping(shipping: CheckoutShippingDisplay): CheckoutShippingDisplay {
+	const { id: _id, ...rest } = shipping;
+	return rest;
 }
 
 function mapCheckoutLine(line: SaleorCheckoutLineNode): CheckoutLineDisplay {
@@ -320,6 +375,49 @@ export function isPaymentAppConfigured(shipping: CheckoutShippingDisplay | null)
 	return Boolean(shipping?.paymentGateways.length);
 }
 
+const CHECKOUT_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Trim and validate a checkout contact email. */
+export function parseCheckoutEmail(raw: string | null | undefined): string | null {
+	const email = (raw ?? '').trim();
+	if (!email || email.length > 254 || !CHECKOUT_EMAIL_PATTERN.test(email)) return null;
+	return email;
+}
+
+export function isSuccessfulPaymentEvent(eventType: string | null | undefined): boolean {
+	return eventType === 'CHARGE_SUCCESS' || eventType === 'AUTHORIZATION_SUCCESS';
+}
+
+export interface CheckoutPaymentBlocker {
+	error: string;
+	code: string;
+}
+
+/** Reasons payment initialize / complete must refuse an incomplete checkout. */
+export function checkoutPaymentBlocker(
+	checkout: CheckoutDisplay,
+	shipping: CheckoutShippingDisplay
+): CheckoutPaymentBlocker | null {
+	if (!checkout.lines.length) {
+		return { error: 'Cart is empty', code: 'EMPTY_CART' };
+	}
+	if (!parseCheckoutEmail(shipping.email)) {
+		return { error: 'Email is required before payment', code: 'EMAIL_REQUIRED' };
+	}
+	if (shipping.isShippingRequired) {
+		if (!shipping.shippingAddress) {
+			return { error: 'Shipping address is required', code: 'SHIPPING_ADDRESS_REQUIRED' };
+		}
+		if (!shipping.selectedShippingMethodId) {
+			return { error: 'Select a shipping method', code: 'SHIPPING_METHOD_REQUIRED' };
+		}
+	}
+	if (!shipping.billingAddressSet) {
+		return { error: 'Billing address is required', code: 'BILLING_ADDRESS_REQUIRED' };
+	}
+	return null;
+}
+
 /** Map Stripe redirect query params for transactionProcess. */
 export function stripeReturnDataFromUrl(searchParams: {
 	get(name: string): string | null;
@@ -464,6 +562,31 @@ export async function updateShippingAddress(
 
 	const checkout = result.data?.checkoutShippingAddressUpdate.checkout;
 	if (!checkout) return { ok: false, error: 'Could not update shipping address.' };
+
+	return { ok: true, data: mapCheckoutShipping(checkout) };
+}
+
+/** Set billing address (Saleor checkoutComplete requires it). */
+export async function updateBillingAddress(
+	checkoutId: string,
+	address: ShippingAddressInput
+): Promise<SaleorMutationResult<CheckoutShippingDisplay>> {
+	if (!isSaleorEnabled()) return { ok: false, error: 'Saleor not configured' };
+
+	const result = await saleorFetch<{
+		checkoutBillingAddressUpdate: {
+			checkout: SaleorCheckoutShippingNode | null;
+			errors: Array<{ message: string }>;
+		};
+	}>(CHECKOUT_BILLING_ADDRESS_UPDATE, { id: checkoutId, billingAddress: address });
+
+	const message =
+		saleorErrorsMessage(result.errors) ??
+		saleorErrorsMessage(result.data?.checkoutBillingAddressUpdate.errors);
+	if (message) return { ok: false, error: message };
+
+	const checkout = result.data?.checkoutBillingAddressUpdate.checkout;
+	if (!checkout) return { ok: false, error: 'Could not update billing address.' };
 
 	return { ok: true, data: mapCheckoutShipping(checkout) };
 }
@@ -661,7 +784,6 @@ export async function getCheckoutLines(checkoutId: string): Promise<CheckoutDisp
 	return mapCheckout(result.data.checkout);
 }
 
-/** Ensure a Saleor checkout exists for promo / redeem flows. */
 export type CheckoutOwnershipLookup =
 	{ status: 'ok'; email: string | null } | { status: 'missing' } | { status: 'error' };
 
@@ -774,6 +896,20 @@ export async function ensureCheckout(
 	return { checkoutId };
 }
 
+/**
+ * After a line mutation fails, drop an expired Saleor checkout so the next
+ * add can create a fresh one instead of 502ing forever.
+ */
+export async function recoverMissingCheckout(
+	cookies: Cookies,
+	checkoutId: string
+): Promise<boolean> {
+	const ownership = await getCheckoutOwnership(checkoutId);
+	if (ownership.status !== 'missing') return false;
+	clearCheckoutSession(cookies);
+	return true;
+}
+
 /** Apply a Saleor voucher or gift card code to the active checkout. */
 export async function applyPromoCode(
 	checkoutId: string,
@@ -827,4 +963,75 @@ export async function removePromoCode(
 	const normalized = promoCode.trim().toUpperCase();
 	const codes = existingCodes.filter((c) => c !== normalized);
 	return { checkout: mapCheckout(checkout, codes) };
+}
+
+export type FinishPaidCheckoutResult =
+	{ ok: true; orderId: string } | { ok: false; status: number; error: string; code: string };
+
+/**
+ * Process the cookie-bound transaction and complete checkout only after a
+ * successful charge or authorization.
+ */
+export async function finishPaidCheckout(
+	cookies: Cookies,
+	session: CheckoutActor,
+	processData?: Record<string, unknown>
+): Promise<FinishPaidCheckoutResult> {
+	const checkoutId = await bindCheckoutToSession(cookies, session);
+	if (!checkoutId) {
+		return { ok: false, status: 400, error: 'No active checkout', code: 'NO_CHECKOUT' };
+	}
+
+	const transactionId = getTransactionId(cookies);
+	if (!transactionId) {
+		return { ok: false, status: 400, error: 'No active transaction', code: 'NO_TRANSACTION' };
+	}
+
+	const processResult = await processTransaction(transactionId, processData);
+	if (!processResult.ok) {
+		return {
+			ok: false,
+			status: 502,
+			error: processResult.error,
+			code: 'TRANSACTION_PROCESS_FAILED'
+		};
+	}
+
+	if (!isSuccessfulPaymentEvent(processResult.data.eventType)) {
+		return {
+			ok: false,
+			status: 402,
+			error: 'Payment is not complete yet.',
+			code: 'PAYMENT_INCOMPLETE'
+		};
+	}
+
+	const snapshot = await getCheckoutShipping(checkoutId);
+	if (!snapshot) {
+		const recovered = await recoverMissingCheckout(cookies, checkoutId);
+		return {
+			ok: false,
+			status: recovered ? 400 : 502,
+			error: recovered ? 'Checkout session expired' : 'Could not load checkout',
+			code: recovered ? 'NO_CHECKOUT' : 'CHECKOUT_UNAVAILABLE'
+		};
+	}
+
+	const blocker = checkoutPaymentBlocker(snapshot.checkout, snapshot.shipping);
+	if (blocker) {
+		return { ok: false, status: 400, error: blocker.error, code: blocker.code };
+	}
+
+	const completeResult = await completeCheckout(checkoutId);
+	if (!completeResult.ok) {
+		return {
+			ok: false,
+			status: 502,
+			error: completeResult.error,
+			code: 'CHECKOUT_COMPLETE_FAILED'
+		};
+	}
+
+	clearCheckoutSession(cookies);
+	return { ok: true, orderId: completeResult.data.orderId };
 }

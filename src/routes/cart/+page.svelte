@@ -25,13 +25,14 @@
 		})
 	);
 
-	const checkoutLines = $derived(cart.checkout?.lines ?? []);
-	const useSaleorDisplay = $derived(cart.saleorEnabled && cart.checkout !== null);
+	const saleorCheckout = $derived(cart.checkout ?? (data.saleorEnabled ? data.checkout : null));
+	const checkoutLines = $derived(saleorCheckout?.lines ?? []);
+	const useSaleorDisplay = $derived(data.saleorEnabled && saleorCheckout !== null);
 	const isEmpty = $derived(
 		useSaleorDisplay ? checkoutLines.length === 0 : cartProducts.length === 0
 	);
-	const subtotal = $derived(cart.subtotal);
-	const subtotalCurrency = $derived(cart.subtotalCurrency);
+	const subtotal = $derived(saleorCheckout?.subtotal.amount ?? cart.subtotal);
+	const subtotalCurrency = $derived(saleorCheckout?.subtotal.currency ?? cart.subtotalCurrency);
 	const upsells = $derived(cart.getUpsellSuggestions(4));
 	const freeShippingRemaining = $derived(Math.max(0, data.freeShippingThreshold - subtotal));
 	const freeShippingQualified = $derived(subtotal >= data.freeShippingThreshold);

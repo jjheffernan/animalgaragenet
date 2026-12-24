@@ -7,8 +7,10 @@ import {
 	addCheckoutLine,
 	bindCheckoutToSession,
 	clearCheckoutId,
+	checkoutPaymentBlocker,
 	completeCheckout,
 	createCheckout,
+	finishPaidCheckout,
 	getCheckoutId,
 	getCheckoutLines,
 	getCheckoutOwner,
@@ -17,6 +19,8 @@ import {
 	initializePaymentGateway,
 	initializeTransaction,
 	isPaymentAppConfigured,
+	isSuccessfulPaymentEvent,
+	parseCheckoutEmail,
 	paymentGatewayUnavailablePayload,
 	PAYMENT_APP_OPS_HINT,
 	PAYMENT_GATEWAY_UNAVAILABLE_CODE,
@@ -28,13 +32,16 @@ import {
 	resolveBoundTransactionId,
 	stripeReturnDataFromUrl,
 	syncCheckoutSessionCookies,
+	toPublicCheckout,
+	updateBillingAddress,
 	updateCheckoutEmail,
 	updateDeliveryMethod,
 	updateShippingAddress
 } from './checkout';
 import {
 	readStripeClientSecret,
-	readStripePublishableKey
+	readStripePublishableKey,
+	stripeAmountFromMajor
 } from '#lib/client/checkout/stripe-elements.ts';
 
 vi.mock('./client', () => ({
@@ -72,8 +79,22 @@ const saleorCheckoutFixture = {
 	totalPrice: { gross: { amount: 59.98, currency: 'USD' } }
 };
 
+const saleorAddressFixture = {
+	firstName: 'Alex',
+	lastName: 'Driver',
+	streetAddress1: '123 Garage Ln',
+	city: 'Austin',
+	countryArea: 'TX',
+	postalCode: '78701',
+	country: { code: 'US' }
+};
+
 const saleorShippingFixture = {
 	...saleorCheckoutFixture,
+	email: 'guest@example.com',
+	isShippingRequired: true,
+	shippingAddress: saleorAddressFixture,
+	billingAddress: saleorAddressFixture,
 	shippingPrice: { gross: { amount: 8.5, currency: 'USD' } },
 	deliveryMethod: { id: 'ship-1', name: 'Standard' },
 	availableShippingMethods: [
@@ -124,7 +145,11 @@ describe('payment app ops helpers', () => {
 				total: { amount: 10, currency: 'USD' },
 				shippingMethods: [],
 				selectedShippingMethodId: null,
-				paymentGateways: []
+				paymentGateways: [],
+				email: null,
+				isShippingRequired: true,
+				shippingAddress: null,
+				billingAddressSet: false
 			})
 		).toBe(false);
 		expect(
@@ -135,7 +160,11 @@ describe('payment app ops helpers', () => {
 				total: { amount: 10, currency: 'USD' },
 				shippingMethods: [],
 				selectedShippingMethodId: null,
-				paymentGateways: [{ id: 'saleor.app.payment.stripe', name: 'Stripe', currencies: ['USD'] }]
+				paymentGateways: [{ id: 'saleor.app.payment.stripe', name: 'Stripe', currencies: ['USD'] }],
+				email: null,
+				isShippingRequired: true,
+				shippingAddress: null,
+				billingAddressSet: false
 			})
 		).toBe(true);
 	});
@@ -161,31 +190,6 @@ describe('checkout cookie helpers', () => {
 		expect(options.sameSite).toBe('lax');
 		expect(options.path).toBe('/');
 		expect(options.secure).toBe(!import.meta.env.DEV);
-	});
-});
-
-describe('resolveBoundTransactionId', () => {
-	it('uses the cookie transaction id', () => {
-		expect(resolveBoundTransactionId('tx-cookie', undefined)).toEqual({
-			ok: true,
-			transactionId: 'tx-cookie'
-		});
-	});
-
-	it('rejects a body transaction id that does not match the cookie', () => {
-		expect(resolveBoundTransactionId('tx-cookie', 'tx-other')).toMatchObject({
-			ok: false,
-			status: 403,
-			code: 'TRANSACTION_MISMATCH'
-		});
-	});
-
-	it('rejects a body transaction id when the cookie is missing', () => {
-		expect(resolveBoundTransactionId(undefined, 'tx-stolen')).toMatchObject({
-			ok: false,
-			status: 400,
-			code: 'NO_TRANSACTION'
-		});
 	});
 });
 
@@ -336,6 +340,31 @@ describe('updateCheckoutEmail', () => {
 		});
 
 		expect(await updateCheckoutEmail('checkout-1', userA.email)).toBe(true);
+	});
+});
+
+describe('resolveBoundTransactionId', () => {
+	it('uses the cookie transaction id', () => {
+		expect(resolveBoundTransactionId('tx-cookie', undefined)).toEqual({
+			ok: true,
+			transactionId: 'tx-cookie'
+		});
+	});
+
+	it('rejects a body transaction id that does not match the cookie', () => {
+		expect(resolveBoundTransactionId('tx-cookie', 'tx-other')).toMatchObject({
+			ok: false,
+			status: 403,
+			code: 'TRANSACTION_MISMATCH'
+		});
+	});
+
+	it('rejects a body transaction id when the cookie is missing', () => {
+		expect(resolveBoundTransactionId(undefined, 'tx-stolen')).toMatchObject({
+			ok: false,
+			status: 400,
+			code: 'NO_TRANSACTION'
+		});
 	});
 });
 
@@ -509,6 +538,8 @@ describe('getCheckoutShipping', () => {
 		const snapshot = await getCheckoutShipping('checkout-1');
 		expect(snapshot?.checkout.lines).toHaveLength(1);
 		expect(snapshot?.shipping.paymentGateways).toHaveLength(1);
+		expect(snapshot?.shipping.email).toBe('guest@example.com');
+		expect(snapshot?.shipping.billingAddressSet).toBe(true);
 	});
 });
 
@@ -673,7 +704,11 @@ describe('payment app gate helpers', () => {
 				total: { amount: 10, currency: 'USD' },
 				shippingMethods: [],
 				selectedShippingMethodId: null,
-				paymentGateways: []
+				paymentGateways: [],
+				email: null,
+				isShippingRequired: true,
+				shippingAddress: null,
+				billingAddressSet: false
 			})
 		).toBe(false);
 		expect(
@@ -684,7 +719,11 @@ describe('payment app gate helpers', () => {
 				total: { amount: 10, currency: 'USD' },
 				shippingMethods: [],
 				selectedShippingMethodId: null,
-				paymentGateways: [{ id: 'saleor.app.payment.stripe', name: 'Stripe', currencies: ['USD'] }]
+				paymentGateways: [{ id: 'saleor.app.payment.stripe', name: 'Stripe', currencies: ['USD'] }],
+				email: null,
+				isShippingRequired: true,
+				shippingAddress: null,
+				billingAddressSet: false
 			})
 		).toBe(true);
 	});
@@ -694,5 +733,175 @@ describe('payment app gate helpers', () => {
 		expect(payload.code).toBe(PAYMENT_GATEWAY_UNAVAILABLE_CODE);
 		expect(payload.hint).toBe(PAYMENT_APP_OPS_HINT);
 		expect(payload.hint).not.toContain('STRIPE_');
+	});
+});
+
+describe('checkout email billing and payment readiness', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.mocked(isSaleorEnabled).mockReturnValue(true);
+	});
+
+	it('parses checkout emails and rejects blanks', () => {
+		expect(parseCheckoutEmail('  Guest@Example.com ')).toBe('Guest@Example.com');
+		expect(parseCheckoutEmail('')).toBeNull();
+		expect(parseCheckoutEmail('not-an-email')).toBeNull();
+	});
+
+	it('strips Saleor checkout ids from public snapshots', () => {
+		expect(
+			toPublicCheckout({ id: 'chk-secret', lines: [], subtotal: { amount: 1, currency: 'USD' } })
+		).toEqual({ lines: [], subtotal: { amount: 1, currency: 'USD' } });
+	});
+
+	it('blocks payment when email, lines, shipping, or billing are missing', () => {
+		const checkout = {
+			lines: [
+				{
+					id: 'line-1',
+					quantity: 1,
+					variantId: 'v',
+					variantName: 'M',
+					productId: 'p',
+					productName: 'Tee',
+					productSlug: 'tee',
+					thumbnail: null,
+					unitPrice: { amount: 10, currency: 'USD' },
+					lineTotal: { amount: 10, currency: 'USD' }
+				}
+			],
+			subtotal: { amount: 10, currency: 'USD' }
+		};
+		const shipping = {
+			subtotal: { amount: 10, currency: 'USD' },
+			shippingPrice: { amount: 5, currency: 'USD' },
+			total: { amount: 15, currency: 'USD' },
+			shippingMethods: [],
+			selectedShippingMethodId: 'ship-1',
+			paymentGateways: [],
+			email: 'guest@example.com',
+			isShippingRequired: true,
+			shippingAddress,
+			billingAddressSet: true
+		};
+
+		expect(checkoutPaymentBlocker({ ...checkout, lines: [] }, shipping)?.code).toBe('EMPTY_CART');
+		expect(checkoutPaymentBlocker(checkout, { ...shipping, email: null })?.code).toBe(
+			'EMAIL_REQUIRED'
+		);
+		expect(
+			checkoutPaymentBlocker(checkout, { ...shipping, selectedShippingMethodId: null })?.code
+		).toBe('SHIPPING_METHOD_REQUIRED');
+		expect(checkoutPaymentBlocker(checkout, { ...shipping, billingAddressSet: false })?.code).toBe(
+			'BILLING_ADDRESS_REQUIRED'
+		);
+		expect(checkoutPaymentBlocker(checkout, shipping)).toBeNull();
+	});
+
+	it('copies shipping into billing via checkoutBillingAddressUpdate', async () => {
+		vi.mocked(saleorFetch).mockResolvedValue({
+			data: {
+				checkoutBillingAddressUpdate: { checkout: saleorShippingFixture, errors: [] }
+			}
+		});
+
+		const result = await updateBillingAddress('checkout-1', shippingAddress);
+		expect(result.ok).toBe(true);
+		expect(saleorFetch).toHaveBeenCalledWith(
+			expect.stringContaining('CheckoutBillingAddressUpdate'),
+			{
+				id: 'checkout-1',
+				billingAddress: shippingAddress
+			}
+		);
+	});
+});
+
+describe('finishPaidCheckout', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.mocked(isSaleorEnabled).mockReturnValue(true);
+	});
+
+	function paidCookies() {
+		const cookies = mockCookies();
+		setCheckoutId(cookies as never, 'checkout-1');
+		setCheckoutOwner(cookies as never, null);
+		setTransactionId(cookies as never, 'tx-1');
+		return cookies;
+	}
+
+	it('does not complete checkout unless the transaction event is successful', async () => {
+		const cookies = paidCookies();
+		vi.mocked(saleorFetch).mockImplementation(async (query: string) => {
+			if (query.includes('CheckoutOwner')) {
+				return { data: { checkout: { id: 'checkout-1', email: 'guest@example.com' } } };
+			}
+			if (query.includes('TransactionProcess')) {
+				return {
+					data: {
+						transactionProcess: {
+							transactionEvent: { type: 'CHARGE_FAILURE' },
+							data: {},
+							errors: []
+						}
+					}
+				};
+			}
+			return { data: {} };
+		});
+
+		const result = await finishPaidCheckout(cookies as never, null);
+		expect(result).toMatchObject({ ok: false, code: 'PAYMENT_INCOMPLETE' });
+		expect(saleorFetch).not.toHaveBeenCalledWith(
+			expect.stringContaining('CheckoutComplete'),
+			expect.anything()
+		);
+		expect(getCheckoutId(cookies as never)).toBe('checkout-1');
+	});
+
+	it('completes checkout after CHARGE_SUCCESS', async () => {
+		const cookies = paidCookies();
+		vi.mocked(saleorFetch).mockImplementation(async (query: string) => {
+			if (query.includes('CheckoutOwner')) {
+				return { data: { checkout: { id: 'checkout-1', email: 'guest@example.com' } } };
+			}
+			if (query.includes('TransactionProcess')) {
+				return {
+					data: {
+						transactionProcess: {
+							transactionEvent: { type: 'CHARGE_SUCCESS' },
+							data: {},
+							errors: []
+						}
+					}
+				};
+			}
+			if (query.includes('CheckoutShipping')) {
+				return { data: { checkout: saleorShippingFixture } };
+			}
+			if (query.includes('CheckoutComplete')) {
+				return { data: { checkoutComplete: { order: { id: 'order-99' }, errors: [] } } };
+			}
+			return { data: {} };
+		});
+
+		const result = await finishPaidCheckout(cookies as never, null);
+		expect(result).toEqual({ ok: true, orderId: 'order-99' });
+		expect(getCheckoutId(cookies as never)).toBeUndefined();
+	});
+
+	it('treats only charge or authorization success as payable', () => {
+		expect(isSuccessfulPaymentEvent('CHARGE_SUCCESS')).toBe(true);
+		expect(isSuccessfulPaymentEvent('AUTHORIZATION_SUCCESS')).toBe(true);
+		expect(isSuccessfulPaymentEvent('CHARGE_ACTION_REQUIRED')).toBe(false);
+		expect(isSuccessfulPaymentEvent('CHARGE_FAILURE')).toBe(false);
+	});
+});
+
+describe('stripeAmountFromMajor', () => {
+	it('converts decimal currencies to Stripe minor units', () => {
+		expect(stripeAmountFromMajor(68.48, 'USD')).toBe(6848);
+		expect(stripeAmountFromMajor(1200, 'JPY')).toBe(1200);
 	});
 });

@@ -11,7 +11,12 @@ vi.mock('#lib/server/saleor/checkout.ts', () => ({
 	setCheckoutId: vi.fn(),
 	setCheckoutOwner: vi.fn(),
 	createCheckout: vi.fn(),
-	addCheckoutLine: vi.fn()
+	addCheckoutLine: vi.fn(),
+	recoverMissingCheckout: vi.fn(async () => false),
+	toPublicCheckout: (checkout: { id?: string }) => {
+		const { id: _id, ...rest } = checkout;
+		return rest;
+	}
 }));
 
 vi.mock('#lib/server/saleor/channels.ts', () => ({
@@ -85,7 +90,8 @@ describe('POST /cart/checkout', () => {
 		expect(addCheckoutLine).toHaveBeenCalledWith('checkout-new', 'variant-1', 2);
 		expect(setCheckoutId).toHaveBeenCalled();
 		expect(setCheckoutOwner).toHaveBeenCalled();
-		expect(payload.checkout.id).toBe('checkout-new');
+		expect(payload.checkout.id).toBeUndefined();
+		expect(payload.checkout.subtotal).toEqual({ amount: 29.99, currency: 'USD' });
 	});
 
 	it('reuses existing checkout cookie when present', async () => {

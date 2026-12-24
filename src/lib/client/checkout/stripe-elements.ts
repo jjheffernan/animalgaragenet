@@ -6,21 +6,56 @@ export interface StripeElementsHandle {
 	destroy: () => void;
 }
 
+const ZERO_DECIMAL_CURRENCIES = new Set([
+	'bif',
+	'clp',
+	'djf',
+	'gnf',
+	'jpy',
+	'kmf',
+	'krw',
+	'mga',
+	'pyg',
+	'rwf',
+	'ugx',
+	'vnd',
+	'vuv',
+	'xaf',
+	'xof',
+	'xpf'
+]);
+
+/** Convert a Saleor major-unit amount into Stripe's smallest currency unit. */
+export function stripeAmountFromMajor(amount: number, currency: string): number {
+	if (ZERO_DECIMAL_CURRENCIES.has(currency.toLowerCase())) return Math.round(amount);
+	return Math.round(amount * 100);
+}
+
 /** Lazy-load Stripe.js — only imported when Saleor returns a publishable key. */
 export async function loadStripePublishable(publishableKey: string): Promise<Stripe | null> {
 	const { loadStripe } = await import('@stripe/stripe-js');
 	return loadStripe(publishableKey);
 }
 
-/** Mount Stripe Payment Element in the given container. */
+export interface MountPaymentElementOptions {
+	amount: number;
+	currency: string;
+}
+
+/** Mount Stripe Payment Element in deferred payment mode (no PaymentIntent yet). */
 export async function mountPaymentElement(
 	container: HTMLElement,
-	publishableKey: string
+	publishableKey: string,
+	options: MountPaymentElementOptions
 ): Promise<StripeElementsHandle | null> {
 	const stripe = await loadStripePublishable(publishableKey);
 	if (!stripe) return null;
 
-	const elements = stripe.elements();
+	const elements = stripe.elements({
+		mode: 'payment',
+		amount: stripeAmountFromMajor(options.amount, options.currency),
+		currency: options.currency.toLowerCase()
+	});
 	const paymentElement = elements.create('payment');
 	paymentElement.mount(container);
 

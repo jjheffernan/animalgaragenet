@@ -112,7 +112,7 @@ describe('checkout user isolation', () => {
 		const payload = await response.json();
 
 		expect(response.status).toBe(200);
-		expect(payload.checkout.id).toBe('chk-fresh');
+		expect(payload.checkout.id).toBeUndefined();
 		expect(cookies.get(CHECKOUT_COOKIE)).toBe('chk-fresh');
 		expect(cookies.get(CHECKOUT_OWNER_COOKIE)).toBe(userB.id);
 		expect(saleorFetch).toHaveBeenCalledWith(expect.stringContaining('CheckoutCreate'), {

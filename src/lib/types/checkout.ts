@@ -16,7 +16,8 @@ export interface CheckoutLineDisplay {
 
 /** Checkout snapshot for cart UI — subtotal from Saleor pricing. */
 export interface CheckoutDisplay {
-	id: string;
+	/** Saleor checkout id — server/cookie only; omit from client payloads. */
+	id?: string;
 	lines: CheckoutLineDisplay[];
 	subtotal: Money;
 	/** Saleor voucher / promo discount when applied. */
@@ -48,13 +49,18 @@ export interface PaymentGatewayDisplay {
 
 /** Checkout snapshot for the shipping + payment steps. */
 export interface CheckoutShippingDisplay {
-	id: string;
+	/** Saleor checkout id — server/cookie only; omit from client payloads. */
+	id?: string;
 	subtotal: Money;
 	shippingPrice: Money | null;
 	total: Money;
 	shippingMethods: ShippingMethodDisplay[];
 	selectedShippingMethodId: string | null;
 	paymentGateways: PaymentGatewayDisplay[];
+	email: string | null;
+	isShippingRequired: boolean;
+	shippingAddress: ShippingAddressInput | null;
+	billingAddressSet: boolean;
 }
 
 /** Address payload for checkoutShippingAddressUpdate. */

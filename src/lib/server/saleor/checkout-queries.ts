@@ -246,14 +246,64 @@ export const CHECKOUT_ADD_PROMO_CODE = `
 //   }
 // `;
 
+const CHECKOUT_ADDRESS_FIELDS = `
+  firstName
+  lastName
+  streetAddress1
+  city
+  countryArea
+  postalCode
+  country { code }
+`;
+
+const CHECKOUT_SHIPPING_SELECTION = `
+  id
+  email
+  isShippingRequired
+  shippingAddress { ${CHECKOUT_ADDRESS_FIELDS} }
+  billingAddress { ${CHECKOUT_ADDRESS_FIELDS} }
+  totalPrice { gross { amount currency } }
+  shippingPrice { gross { amount currency } }
+  deliveryMethod { ... on ShippingMethod { id name } }
+  availableShippingMethods { id name price { amount currency } }
+  availablePaymentGateways { id name currencies }
+  lines {
+    id
+    quantity
+    variant {
+      id
+      name
+      pricing { price { gross { amount currency } } }
+      product {
+        id
+        name
+        slug
+        thumbnail { url alt }
+      }
+    }
+    totalPrice { gross { amount currency } }
+  }
+  ${CHECKOUT_DISCOUNT_FIELDS}
+`;
+
 /** Set shipping address — returns available shipping methods. */
 export const CHECKOUT_SHIPPING_ADDRESS_UPDATE = `
   mutation CheckoutShippingAddressUpdate($id: ID!, $shippingAddress: AddressInput!) {
     checkoutShippingAddressUpdate(id: $id, shippingAddress: $shippingAddress) {
       checkout {
-        id
-        totalPrice { gross { amount currency } }
-        availableShippingMethods { id name price { amount currency } }
+        ${CHECKOUT_SHIPPING_SELECTION}
+      }
+      errors { field message code }
+    }
+  }
+`;
+
+/** Set billing address required by checkoutComplete. */
+export const CHECKOUT_BILLING_ADDRESS_UPDATE = `
+  mutation CheckoutBillingAddressUpdate($id: ID!, $billingAddress: AddressInput!) {
+    checkoutBillingAddressUpdate(id: $id, billingAddress: $billingAddress) {
+      checkout {
+        ${CHECKOUT_SHIPPING_SELECTION}
       }
       errors { field message code }
     }
@@ -265,11 +315,7 @@ export const CHECKOUT_DELIVERY_METHOD_UPDATE = `
   mutation CheckoutDeliveryMethodUpdate($id: ID!, $deliveryMethodId: ID!) {
     checkoutDeliveryMethodUpdate(id: $id, deliveryMethodId: $deliveryMethodId) {
       checkout {
-        id
-        totalPrice { gross { amount currency } }
-        shippingPrice { gross { amount currency } }
-        deliveryMethod { ... on ShippingMethod { id name } }
-        availablePaymentGateways { id name currencies }
+        ${CHECKOUT_SHIPPING_SELECTION}
       }
       errors { field message code }
     }
@@ -280,29 +326,7 @@ export const CHECKOUT_DELIVERY_METHOD_UPDATE = `
 export const CHECKOUT_GET_SHIPPING = `
   query CheckoutShipping($id: ID!) {
     checkout(id: $id) {
-      id
-      totalPrice { gross { amount currency } }
-      shippingPrice { gross { amount currency } }
-      deliveryMethod { ... on ShippingMethod { id name } }
-      availableShippingMethods { id name price { amount currency } }
-      availablePaymentGateways { id name currencies }
-      lines {
-        id
-        quantity
-        variant {
-          id
-          name
-          pricing { price { gross { amount currency } } }
-          product {
-            id
-            name
-            slug
-            thumbnail { url alt }
-          }
-        }
-        totalPrice { gross { amount currency } }
-      }
-      ${CHECKOUT_DISCOUNT_FIELDS}
+      ${CHECKOUT_SHIPPING_SELECTION}
     }
   }
 `;

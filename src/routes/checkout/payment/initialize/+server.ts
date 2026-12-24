@@ -3,10 +3,12 @@ import type { RequestHandler } from './$types';
 import {
 	DEFAULT_PAYMENT_GATEWAY_ID,
 	bindCheckoutToSession,
+	checkoutPaymentBlocker,
 	getCheckoutShipping,
 	initializePaymentGateway,
 	initializeTransaction,
 	paymentGatewayUnavailablePayload,
+	recoverMissingCheckout,
 	setTransactionId
 } from '#lib/server/saleor/checkout.ts';
 import { requireSaleorPaymentEnabled } from '#lib/server/saleor/checkout-route-helpers.ts';
@@ -33,10 +35,19 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 
 	const snapshot = await getCheckoutShipping(checkoutId);
 	if (!snapshot) {
+		const recovered = await recoverMissingCheckout(cookies, checkoutId);
 		return json(
-			{ error: 'Checkout total is unavailable', code: 'INVALID_AMOUNT' },
+			{
+				error: recovered ? 'Checkout session expired' : 'Checkout total is unavailable',
+				code: recovered ? 'NO_CHECKOUT' : 'INVALID_AMOUNT'
+			},
 			{ status: 400 }
 		);
+	}
+
+	const blocker = checkoutPaymentBlocker(snapshot.checkout, snapshot.shipping);
+	if (blocker) {
+		return json({ error: blocker.error, code: blocker.code }, { status: 400 });
 	}
 
 	const amount = snapshot.shipping.total.amount;

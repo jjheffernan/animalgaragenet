@@ -2,7 +2,12 @@ import { config } from '#lib/config/env.ts';
 import type { PageServerLoad } from './$types';
 import { getMockPromo } from '#lib/server/checkout/promo.ts';
 import { isSaleorEnabled } from '#lib/server/saleor/client.ts';
-import { bindCheckoutToSession, getCheckoutLines } from '#lib/server/saleor/checkout.ts';
+import {
+	bindCheckoutToSession,
+	getCheckoutLines,
+	recoverMissingCheckout,
+	toPublicCheckout
+} from '#lib/server/saleor/checkout.ts';
 import { getFreeShippingThresholdForLocale } from '#lib/server/saleor/shipping-promo.ts';
 import { mocksAllowed } from '#lib/server/mock-fallback-guard.ts';
 
@@ -31,9 +36,10 @@ export const load: PageServerLoad = async ({ cookies, url, locals }) => {
 	}
 
 	const checkout = await getCheckoutLines(checkoutId);
+	if (!checkout) await recoverMissingCheckout(cookies, checkoutId);
 	return {
 		saleorEnabled,
-		checkout,
+		checkout: checkout ? toPublicCheckout(checkout) : null,
 		mockPromo: null,
 		freeShippingThreshold: getFreeShippingThresholdForLocale(locale)
 	};

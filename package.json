@@ -75,7 +75,7 @@
 		"@supabase/ssr": "^0.12.7",
 		"@supabase/supabase-js": "^2.120.0",
 		"postgres": "^3.4.10",
-		"sanitize-html": "^2.18.2"
+		"sanitize-html": "^2.19.0"
 	},
 	"imports": {
 		"#lib": "./src/lib/index.js",
